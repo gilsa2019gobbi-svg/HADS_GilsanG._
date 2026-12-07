@@ -1,0 +1,1824 @@
+
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+require("dotenv").config();
+
+const app = express();
+const pool = require("./db");
+
+// ==========================================
+// INICIO - CONFIGURACAO DO SERVIDOR
+// ==========================================
+
+app.use(helmet());
+
+// INICIO - CONFIGURACAO CORS
+app.use(cors({
+    origin: "http://localhost:5500",
+    credentials: true
+}));
+// FIM - CONFIGURACAO CORS
+
+app.use(express.json({ limit: "20kb" }));
+
+// ==========================================
+// FIM - CONFIGURACAO DO SERVIDOR
+// ==========================================
+
+
+// ==========================================
+// INICIO - CONFIGURACAO JWT
+// ==========================================
+
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+    throw new Error(
+        "JWT_SECRET ausente ou muito curta no .env"
+    );
+}
+
+const COOKIE_NAME = "msbarbearias_token";
+
+// INICIO - LER COOKIES
+function obterCookies(req) {
+    const cookies = {};
+
+    for (const parte of (req.headers.cookie || "").split(";")) {
+        const separador = parte.indexOf("=");
+
+        if (separador === -1) continue;
+
+        const nome = parte.slice(0, separador).trim();
+        const valor = parte.slice(separador + 1).trim();
+
+        cookies[nome] = valor;
+    }
+
+    return cookies;
+}
+// FIM - LER COOKIES
+
+
+// INICIO - VERIFICAR AUTENTICACAO
+function autenticar(req, res, next) {
+    try {
+        const token = obterCookies(req)[COOKIE_NAME];
+
+        if (!token) {
+            return res.status(401).json({
+                mensagem: "Usuário não autenticado."
+            });
+        }
+
+        req.usuario = jwt.verify(token, JWT_SECRET, {
+            algorithms: ["HS256"]
+        });
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            mensagem: "Sessão inválida ou expirada."
+        });
+    }
+}
+// FIM - VERIFICAR AUTENTICACAO
+
+
+ // ==========================================
+ // INICIO - VERIFICAR ADMINISTRADOR
+ // ==========================================
+
+ async function verificarAdmin(req, res, next) {
+
+     try {
+
+         // ----- INICIO - CONSULTAR PERFIL NO BANCO -----
+
+         const resultado = await pool.query(
+
+             `SELECT perfil
+              FROM public.usuarios
+              WHERE id = $1`,
+
+             [req.usuario.id]
+
+         );
+
+         // ----- FIM - CONSULTAR PERFIL NO BANCO -----
+
+
+         // ----- INICIO - VALIDAR PERMISSAO -----
+
+         if (
+             resultado.rows.length === 0 ||
+             resultado.rows[0].perfil !== "admin"
+         ) {
+
+             return res.status(403).json({
+                 mensagem: "Acesso permitido apenas para administradores."
+             });
+
+         }
+
+         // ----- FIM - VALIDAR PERMISSAO -----
+
+
+         // ----- INICIO - AUTORIZAR ACESSO -----
+
+         next();
+
+         // ----- FIM - AUTORIZAR ACESSO -----
+
+     } catch (error) {
+
+         console.error(
+             "Erro ao verificar administrador:",
+             error.message
+         );
+
+         return res.status(500).json({
+             mensagem: "Erro ao verificar permissões."
+         });
+
+     }
+
+ }
+
+ // ==========================================
+ // FIM - VERIFICAR ADMINISTRADOR
+ // ==========================================
+
+
+
+// ==========================================
+// FIM - CONFIGURACAO JWT
+// ==========================================
+
+
+// ==========================================
+// INICIO - TESTE DA API
+// ==========================================
+
+app.get("/api/health", (req, res) => {
+    return res.json({
+        status: "ok",
+        mensagem: "API MsBarbearias funcionando!"
+    });
+});
+
+// ==========================================
+// FIM - TESTE DA API
+// ==========================================
+
+
+// ==========================================
+// INICIO - TESTE DO BANCO DE DADOS
+// ==========================================
+
+app.get("/api/db-health", async (req, res) => {
+    try {
+        await pool.query("SELECT 1");
+
+        return res.json({
+            status: "ok",
+            mensagem: "PostgreSQL conectado!"
+        });
+
+    } catch (error) {
+        console.error(
+            "Falha na conexão com o banco:",
+            error.message
+        );
+
+        return res.status(503).json({
+            status: "erro",
+            mensagem: "Banco de dados indisponível"
+        });
+    }
+});
+
+// ==========================================
+// FIM - TESTE DO BANCO DE DADOS
+// ==========================================
+
+
+// ==========================================
+// INICIO - CADASTRO DE USUARIOS
+// ==========================================
+
+app.post("/api/usuarios", async (req, res) => {
+    try {
+        const {
+            nome,
+            sobrenome,
+            whatsapp,
+            email,
+            senha
+        } = req.body || {};
+
+        // INICIO - VALIDACAO DOS DADOS
+
+        if (
+            typeof nome !== "string" ||
+            typeof email !== "string" ||
+            typeof senha !== "string" ||
+            !nome.trim() ||
+            !email.trim() ||
+            senha.length < 8
+        ) {
+            return res.status(400).json({
+                mensagem:
+                    "Informe nome, e-mail e senha de pelo menos 8 caracteres."
+            });
+        }
+
+        if (
+            sobrenome !== undefined &&
+            typeof sobrenome !== "string"
+        ) {
+            return res.status(400).json({
+                mensagem: "Sobrenome inválido."
+            });
+        }
+
+        if (
+            whatsapp !== undefined &&
+            typeof whatsapp !== "string"
+        ) {
+            return res.status(400).json({
+                mensagem: "WhatsApp inválido."
+            });
+        }
+
+        // Aceita tanto o cadastro antigo com nome completo
+        // quanto o novo formulario com nome e sobrenome.
+        const nomeCompleto = [
+            nome.trim(),
+            typeof sobrenome === "string"
+                ? sobrenome.trim()
+                : ""
+        ].filter(Boolean).join(" ");
+
+        const emailNormalizado = email.trim().toLowerCase();
+
+        const whatsappNormalizado =
+            typeof whatsapp === "string"
+                ? whatsapp.replace(/\D/g, "")
+                : null;
+
+        if (
+            nomeCompleto.length > 150 ||
+            emailNormalizado.length > 255 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)
+        ) {
+            return res.status(400).json({
+                mensagem: "Nome ou e-mail inválido."
+            });
+        }
+
+        if (
+            whatsappNormalizado !== null &&
+            !/^\d{10,11}$/.test(whatsappNormalizado)
+        ) {
+            return res.status(400).json({
+                mensagem:
+                    "Informe um WhatsApp válido com DDD."
+            });
+        }
+
+        // FIM - VALIDACAO DOS DADOS
+
+
+        // INICIO - PROTEGER SENHA
+
+        const senhaHash = await bcrypt.hash(senha, 12);
+
+        // FIM - PROTEGER SENHA
+
+
+        // INICIO - SALVAR USUARIO NO POSTGRESQL
+
+        const resultado = await pool.query(
+            `INSERT INTO public.usuarios
+                (nome, email, senha_hash, whatsapp)
+             VALUES ($1, $2, $3, $4)
+             RETURNING
+                id,
+                nome,
+                email,
+                whatsapp,
+                criado_em`,
+            [
+                nomeCompleto,
+                emailNormalizado,
+                senhaHash,
+                whatsappNormalizado
+            ]
+        );
+
+        // FIM - SALVAR USUARIO NO POSTGRESQL
+
+        return res.status(201).json({
+            mensagem: "Usuário cadastrado com sucesso!",
+            usuario: resultado.rows[0]
+        });
+
+    } catch (error) {
+
+        // INICIO - EMAIL JA CADASTRADO
+        if (error.code === "23505") {
+            return res.status(409).json({
+                mensagem: "Este e-mail já está cadastrado."
+            });
+        }
+        // FIM - EMAIL JA CADASTRADO
+
+        console.error(
+            "Erro no cadastro:",
+            error.message
+        );
+
+        return res.status(500).json({
+            mensagem: "Erro ao cadastrar usuário."
+        });
+    }
+});
+
+// ==========================================
+// FIM - CADASTRO DE USUARIOS
+// ==========================================
+
+
+
+// INICIO - LOGIN DE USUARIOS
+
+app.post("/api/login", async (req, res) => {
+    try {
+        const { email, senha } = req.body || {};
+
+        // INICIO - VALIDAR LOGIN
+
+        if (
+            typeof email !== "string" ||
+            typeof senha !== "string" ||
+            !email.trim() ||
+            !senha
+        ) {
+            return res.status(400).json({
+                mensagem: "Informe e-mail e senha."
+            });
+        }
+
+        // FIM - VALIDAR LOGIN
+
+        // INICIO - CONSULTAR USUARIO
+
+        const resultado = await pool.query(
+            `SELECT id, nome, email, senha_hash, perfil
+             FROM public.usuarios
+             WHERE email = $1`,
+            [email.trim().toLowerCase()]
+        );
+
+        const usuario = resultado.rows[0];
+
+        // FIM - CONSULTAR USUARIO
+
+        // INICIO - VERIFICAR SENHA
+
+        if (
+            !usuario ||
+            !(await bcrypt.compare(
+                senha,
+                usuario.senha_hash
+            ))
+        ) {
+            return res.status(401).json({
+                mensagem: "E-mail ou senha incorretos."
+            });
+        }
+
+        // FIM - VERIFICAR SENHA
+
+        // INICIO - CRIAR SESSAO JWT
+
+        const token = jwt.sign(
+            {
+                id: usuario.id,
+                email: usuario.email
+            },
+            JWT_SECRET,
+            {
+                algorithm: "HS256",
+                expiresIn: "2h"
+            }
+        );
+
+        res.cookie(COOKIE_NAME, token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 2 * 60 * 60 * 1000,
+            path: "/"
+        });
+
+        // FIM - CRIAR SESSAO JWT
+
+        // INICIO - RETORNAR LOGIN
+
+        return res.status(200).json({
+            mensagem: "Login realizado com sucesso!",
+            usuario: {
+                id: usuario.id,
+                nome: usuario.nome,
+                email: usuario.email,
+                perfil: usuario.perfil
+            }
+        });
+
+        // FIM - RETORNAR LOGIN
+
+    } catch (error) {
+        console.error(
+            "Erro no login:",
+            error.message
+        );
+
+        return res.status(500).json({
+            mensagem: "Erro interno ao realizar login."
+        });
+    }
+});
+
+// FIM - LOGIN DE USUARIOS
+
+
+// ==========================================
+// INICIO - CONSULTAR USUARIO AUTENTICADO
+// ==========================================
+
+app.get("/api/me", autenticar, async (req, res) => {
+    try {
+        const resultado = await pool.query(
+            `SELECT id, nome, email, whatsapp
+             FROM public.usuarios
+             WHERE id = $1`,
+            [req.usuario.id]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(401).json({
+                mensagem: "Usuário não encontrado."
+            });
+        }
+
+        return res.json({
+            usuario: resultado.rows[0]
+        });
+
+    } catch (error) {
+        console.error(
+            "Erro em /api/me:",
+            error.message
+        );
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar usuário."
+        });
+    }
+});
+
+// ==========================================
+// FIM - CONSULTAR USUARIO AUTENTICADO
+// ==========================================
+
+
+// ==========================================
+// INICIO - LOGOUT DE USUARIOS
+// ==========================================
+
+app.post("/api/logout", (req, res) => {
+    res.clearCookie(COOKIE_NAME, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/"
+    });
+
+    return res.json({
+        mensagem: "Logout realizado com sucesso!"
+    });
+});
+
+// ==========================================
+// FIM - LOGOUT DE USUARIOS
+// ==========================================
+
+ // ==========================================
+ // INICIO - LISTAR SERVICOS DA BARBEARIA
+ // ==========================================
+
+app.get("/api/servicos", async (req, res) => {
+    try {
+        // INICIO - CONSULTAR SERVICOS NO SUPABASE
+
+        const resultado = await pool.query(
+            `SELECT
+                id,
+                nome,
+                descricao,
+                preco,
+                duracao_minutos
+             FROM public.servicos
+             WHERE ativo = TRUE
+             ORDER BY id ASC`
+        );
+
+        // FIM - CONSULTAR SERVICOS NO SUPABASE
+
+        return res.status(200).json({
+            mensagem: "Serviços encontrados com sucesso!",
+            servicos: resultado.rows
+        });
+
+    } catch (error) {
+        console.error(
+            "Erro ao buscar serviços:",
+            error.message
+        );
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar serviços."
+        });
+    }
+});
+
+// ==========================================
+// FIM - LISTAR SERVICOS DA BARBEARIA
+// ==========================================
+
+
+
+
+
+// ==========================================
+// INICIO - SERVIDOR
+// ==========================================
+
+const PORT = process.env.PORT || 3000;
+
+
+// INICIO - LISTAR BARBEIROS ADMIN
+
+app.get("/api/admin/barbeiros", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const resultado = await pool.query(`
+            SELECT id, nome, whatsapp, especialidade, ativo
+            FROM public.barbeiros
+            ORDER BY nome ASC
+        `);
+
+        return res.status(200).json({
+            barbeiros: resultado.rows
+        });
+
+    } catch (erro) {
+        console.error("Erro ao listar barbeiros:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar barbeiros."
+        });
+    }
+});
+
+// FIM - LISTAR BARBEIROS ADMIN
+
+
+// INICIO - LISTAR BARBEIROS PARA CLIENTES
+
+app.get("/api/barbeiros", async (req, res) => {
+    try {
+        const resultado = await pool.query(`
+            SELECT id, nome, especialidade
+            FROM public.barbeiros
+            WHERE ativo = TRUE
+            ORDER BY nome ASC
+        `);
+
+        return res.status(200).json({
+            mensagem: "Barbeiros encontrados com sucesso!",
+            barbeiros: resultado.rows
+        });
+
+    } catch (erro) {
+        console.error("Erro ao buscar barbeiros:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar barbeiros."
+        });
+    }
+});
+
+// FIM - LISTAR BARBEIROS PARA CLIENTES
+
+
+// ============================================
+// INICIO - CONSULTAR HORARIOS AGENDADOS
+// ============================================
+
+app.get("/api/agendamentos/ocupados", async (req, res) => {
+    try {
+        const { barbeiro_id, data } = req.query;
+
+        // INICIO - VALIDAR DADOS
+        if (
+            !/^[1-9]\d*$/.test(String(barbeiro_id || "")) ||
+            typeof data !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(data) ||
+            !Number.isFinite(Date.parse(`${data}T12:00:00Z`)) ||
+            new Date(`${data}T12:00:00Z`).toISOString().slice(0, 10) !== data
+        ) {
+            return res.status(400).json({
+                mensagem: "Informe um barbeiro e uma data válida."
+            });
+        }
+        // FIM - VALIDAR DADOS
+
+        
+        // INICIO - CONSULTAR BANCO
+        const resultado = await pool.query(
+            `SELECT data_hora, duracao_minutos
+             FROM public.agendamentos
+             WHERE barbeiro_id = $1
+               AND (data_hora AT TIME ZONE 'America/Sao_Paulo')::date = $2::date
+               AND status = 'agendado'
+             ORDER BY data_hora ASC`,
+            [barbeiro_id, data]
+        );
+        // FIM - CONSULTAR BANCO
+
+
+        return res.status(200).json({
+            mensagem: "Horários ocupados consultados com sucesso!",
+            horarios_ocupados: resultado.rows
+        });
+
+    } catch (error) {
+        console.error("Erro ao consultar agendamentos:", error.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar horários ocupados."
+        });
+    }
+});
+
+// ============================================
+// FIM - CONSULTAR HORARIOS AGENDADOS
+// ============================================
+
+
+
+    // ============================================
+    // INICIO - CADASTRAR AGENDAMENTO
+    // ============================================
+
+    app.post("/api/agendamentos", autenticar, async (req, res) => {
+        try {
+            const { barbeiro_id, servico_id, data_hora } = req.body || {};
+
+            // INICIO - VALIDAR DADOS
+            if (
+                !/^[1-9]\d*$/.test(String(barbeiro_id || "")) ||
+                !/^[1-9]\d*$/.test(String(servico_id || "")) ||
+                typeof data_hora !== "string" ||
+                !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(data_hora) ||
+                !Number.isFinite(Date.parse(data_hora))
+            ) {
+                return res.status(400).json({
+                    mensagem: "Informe barbeiro, serviço e data/hora válidos."
+                });
+            }
+
+            const inicio = new Date(data_hora);
+
+            if (inicio.getTime() <= Date.now()) {
+                return res.status(400).json({
+                    mensagem: "Escolha uma data e horário futuros."
+                });
+            }
+            // FIM - VALIDAR DADOS
+
+
+            // INICIO - VERIFICAR BARBEIRO
+            const barbeiro = await pool.query(
+                `SELECT id
+                 FROM public.barbeiros
+                 WHERE id = $1 AND ativo = TRUE`,
+                [barbeiro_id]
+            );
+
+            if (barbeiro.rows.length === 0) {
+                return res.status(404).json({
+                    mensagem: "Barbeiro não encontrado ou inativo."
+                });
+            }
+            // FIM - VERIFICAR BARBEIRO
+
+
+            // INICIO - CONSULTAR SERVICO E DURACAO
+            const servico = await pool.query(
+                `SELECT id, duracao_minutos
+                 FROM public.servicos
+                 WHERE id = $1 AND ativo = TRUE`,
+                [servico_id]
+            );
+
+            if (servico.rows.length === 0) {
+                return res.status(404).json({
+                    mensagem: "Serviço não encontrado ou inativo."
+                });
+            }
+
+            const duracao = Number(servico.rows[0].duracao_minutos);
+
+            if (!Number.isInteger(duracao) || duracao <= 0) {
+                return res.status(400).json({
+                    mensagem: "Duração do serviço inválida."
+                });
+            }
+            // FIM - CONSULTAR SERVICO E DURACAO
+
+
+            // ============================================
+            // INICIO - VALIDAR EXPEDIENTE
+            // ============================================
+
+            // Utiliza o fuso horário de São Paulo,
+            // independentemente do fuso do servidor.
+            const formatador = new Intl.DateTimeFormat("en-US", {
+                timeZone: "America/Sao_Paulo",
+                weekday: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23"
+            });
+
+            const partes = Object.fromEntries(
+                formatador.formatToParts(inicio)
+                    .filter(parte =>
+                        ["weekday", "hour", "minute"].includes(parte.type)
+                    )
+                    .map(parte => [parte.type, parte.value])
+            );
+
+            // INICIO - BLOQUEAR DOMINGOS
+            if (partes.weekday === "Sun") {
+                return res.status(400).json({
+                    mensagem: "A barbearia não funciona aos domingos."
+                });
+            }
+            // FIM - BLOQUEAR DOMINGOS
+
+
+            // INICIO - DEFINIR HORARIO DE FUNCIONAMENTO
+            const aberturaMinutos = 9 * 60;
+            const fechamentoMinutos = 18 * 60;
+
+            const inicioMinutos =
+                Number(partes.hour) * 60 +
+                Number(partes.minute);
+
+            const fimMinutos = inicioMinutos + duracao;
+            // FIM - DEFINIR HORARIO DE FUNCIONAMENTO
+
+
+            // INICIO - VALIDAR HORARIO DE ATENDIMENTO
+            if (
+                inicioMinutos < aberturaMinutos ||
+                fimMinutos > fechamentoMinutos
+            ) {
+                return res.status(400).json({
+                    mensagem:
+                        "Escolha um horário entre 09h e 18h, considerando a duração do serviço."
+                });
+            }
+            // FIM - VALIDAR HORARIO DE ATENDIMENTO
+
+            // ============================================
+            // FIM - VALIDAR EXPEDIENTE
+            // ============================================
+
+
+            // INICIO - SALVAR AGENDAMENTO
+            const resultado = await pool.query(
+                `INSERT INTO public.agendamentos
+                    (usuario_id, barbeiro_id, servico_id,
+                     data_hora, duracao_minutos)
+                 VALUES ($1, $2, $3, $4, $5)
+                 RETURNING id, usuario_id, barbeiro_id,
+                           servico_id, data_hora,
+                           duracao_minutos, status`,
+                [
+                    req.usuario.id,
+                    barbeiro_id,
+                    servico_id,
+                    data_hora,
+                    duracao
+                ]
+            );
+            // FIM - SALVAR AGENDAMENTO
+
+
+            // INICIO - RETORNAR SUCESSO
+            return res.status(201).json({
+                mensagem: "Agendamento realizado com sucesso!",
+                agendamento: resultado.rows[0]
+            });
+            // FIM - RETORNAR SUCESSO
+
+        } catch (error) {
+
+            // INICIO - HORARIO OCUPADO
+            if (error.code === "23P01") {
+                return res.status(409).json({
+                    mensagem: "Este horário está ocupado. Escolha outro."
+                });
+            }
+            // FIM - HORARIO OCUPADO
+
+
+            // INICIO - VALIDAR REFERENCIAS
+            if (error.code === "23503") {
+                return res.status(400).json({
+                    mensagem: "Cliente, barbeiro ou serviço inválido."
+                });
+            }
+            // FIM - VALIDAR REFERENCIAS
+
+
+            // INICIO - TRATAR ERRO
+            console.error(
+                "Erro ao criar agendamento:",
+                error.message
+            );
+
+            return res.status(500).json({
+                mensagem: "Erro ao realizar agendamento."
+            });
+            // FIM - TRATAR ERRO
+        }
+    });
+
+    // ============================================
+    // FIM - CADASTRAR AGENDAMENTO
+    // ============================================
+
+ // ----- INICIO - LISTAR MEUS AGENDAMENTOS -----
+
+ app.get("/api/meus-agendamentos", autenticar, async (req, res) => {
+     try {
+
+         // ----- INICIO - IDENTIFICAR CLIENTE -----
+
+         const usuarioId = req.usuario.id;
+
+         // ----- FIM - IDENTIFICAR CLIENTE -----
+
+
+         // ----- INICIO - CONSULTAR AGENDAMENTOS -----
+
+         const resultado = await pool.query(
+             `SELECT
+                 a.id,
+                 a.data_hora,
+                 a.duracao_minutos,
+                 a.status,
+                 s.nome AS servico,
+                 s.preco,
+                 b.nome AS barbeiro
+              FROM public.agendamentos a
+              INNER JOIN public.servicos s
+                  ON s.id = a.servico_id
+              INNER JOIN public.barbeiros b
+                  ON b.id = a.barbeiro_id
+              WHERE a.usuario_id = $1
+              ORDER BY a.data_hora DESC`,
+             [usuarioId]
+         );
+
+         // ----- FIM - CONSULTAR AGENDAMENTOS -----
+
+
+         // ----- INICIO - RETORNAR RESULTADO -----
+
+         return res.status(200).json({
+             mensagem: "Agendamentos consultados com sucesso!",
+             agendamentos: resultado.rows
+         });
+
+         // ----- FIM - RETORNAR RESULTADO -----
+
+     } catch (error) {
+
+         // ----- INICIO - TRATAR ERRO -----
+
+         console.error(
+             "Erro ao consultar meus agendamentos:",
+             error.message
+         );
+
+         return res.status(500).json({
+             mensagem: "Erro ao consultar seus agendamentos."
+         });
+
+         // ----- FIM - TRATAR ERRO -----
+     }
+ });
+
+ // ----- FIM - LISTAR MEUS AGENDAMENTOS -----
+
+
+// ----- INICIO - CANCELAR AGENDAMENTO -----
+
+app.patch("/api/agendamentos/:id/cancelar", autenticar, async (req, res) => {
+
+    try {
+
+        const id = Number(req.params.id);
+
+        // ----- INICIO - VALIDAR ID -----
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({
+                mensagem: "Agendamento inválido."
+            });
+        }
+
+        // ----- FIM - VALIDAR ID -----
+
+
+        // ----- INICIO - CANCELAR NO BANCO -----
+
+        const resultado = await pool.query(
+            `UPDATE public.agendamentos
+             SET status = 'cancelado'
+             WHERE id = $1
+               AND usuario_id = $2
+               AND status = 'agendado'
+               AND data_hora > NOW()
+             RETURNING id, status`,
+            [id, req.usuario.id]
+        );
+
+        // ----- FIM - CANCELAR NO BANCO -----
+
+
+        // ----- INICIO - VERIFICAR RESULTADO -----
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Agendamento não encontrado ou não pode ser cancelado."
+            });
+        }
+
+        // ----- FIM - VERIFICAR RESULTADO -----
+
+
+        return res.status(200).json({
+            mensagem: "Agendamento cancelado com sucesso!",
+            agendamento: resultado.rows[0]
+        });
+
+    } catch (erro) {
+
+        console.error("Erro ao cancelar agendamento:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao cancelar agendamento."
+        });
+
+    }
+
+});
+
+// ----- FIM - CANCELAR AGENDAMENTO -----
+
+
+ // ==========================================
+ // INICIO - CADASTRAR MENSAGEM DE CONTATO
+ // ==========================================
+
+ app.post("/api/contatos", async (req, res) => {
+
+     try {
+
+         // ----- INICIO - RECEBER DADOS -----
+
+         const {
+             nome,
+             telefone,
+             email,
+             assunto,
+             mensagem
+         } = req.body || {};
+
+         // ----- FIM - RECEBER DADOS -----
+
+
+         // ----- INICIO - VALIDAR TIPOS -----
+
+         const campos = [
+             nome,
+             telefone,
+             email,
+             assunto,
+             mensagem
+         ];
+
+         if (campos.some(campo => typeof campo !== "string")) {
+
+             return res.status(400).json({
+                 mensagem: "Preencha todos os campos corretamente."
+             });
+
+         }
+
+         // ----- FIM - VALIDAR TIPOS -----
+
+
+         // ----- INICIO - NORMALIZAR DADOS -----
+
+         const nomeLimpo = nome.trim();
+         const telefoneLimpo = telefone.trim();
+         const emailLimpo = email.trim().toLowerCase();
+         const assuntoLimpo = assunto.trim();
+         const mensagemLimpa = mensagem.trim();
+
+         // ----- FIM - NORMALIZAR DADOS -----
+
+
+         // ----- INICIO - VALIDAR CAMPOS OBRIGATORIOS -----
+
+         if (
+             !nomeLimpo ||
+             !telefoneLimpo ||
+             !emailLimpo ||
+             !assuntoLimpo ||
+             !mensagemLimpa
+         ) {
+
+             return res.status(400).json({
+                 mensagem: "Todos os campos são obrigatórios."
+             });
+
+         }
+
+         // ----- FIM - VALIDAR CAMPOS OBRIGATORIOS -----
+
+
+         // ----- INICIO - VALIDAR TAMANHOS -----
+
+         if (
+             nomeLimpo.length > 150 ||
+             telefoneLimpo.length > 20 ||
+             emailLimpo.length > 255 ||
+             assuntoLimpo.length > 150 ||
+             mensagemLimpa.length > 3000
+         ) {
+
+             return res.status(400).json({
+                 mensagem: "Um ou mais campos ultrapassaram o tamanho permitido."
+             });
+
+         }
+
+         // ----- FIM - VALIDAR TAMANHOS -----
+
+
+         // ----- INICIO - VALIDAR EMAIL -----
+
+         const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+         if (!emailValido.test(emailLimpo)) {
+
+             return res.status(400).json({
+                 mensagem: "Informe um e-mail válido."
+             });
+
+         }
+
+         // ----- FIM - VALIDAR EMAIL -----
+
+
+         // ----- INICIO - SALVAR NO SUPABASE -----
+
+         const resultado = await pool.query(
+
+             `INSERT INTO public.contatos
+                 (nome, telefone, email, assunto, mensagem)
+              VALUES ($1, $2, $3, $4, $5)
+              RETURNING id, criado_em`,
+
+             [
+                 nomeLimpo,
+                 telefoneLimpo,
+                 emailLimpo,
+                 assuntoLimpo,
+                 mensagemLimpa
+             ]
+
+         );
+
+         // ----- FIM - SALVAR NO SUPABASE -----
+
+
+         // ----- INICIO - RETORNAR SUCESSO -----
+
+         return res.status(201).json({
+
+             mensagem: "Mensagem enviada com sucesso!",
+
+             contato: {
+                 id: resultado.rows[0].id,
+                 criado_em: resultado.rows[0].criado_em
+             }
+
+         });
+
+         // ----- FIM - RETORNAR SUCESSO -----
+
+     } catch (error) {
+
+         // ----- INICIO - TRATAR ERRO -----
+
+         console.error(
+             "Erro ao salvar mensagem de contato:",
+             error.message
+         );
+
+         return res.status(500).json({
+             mensagem: "Erro ao enviar mensagem. Tente novamente."
+         });
+
+         // ----- FIM - TRATAR ERRO -----
+
+     }
+
+ });
+
+ // ==========================================
+ // FIM - CADASTRAR MENSAGEM DE CONTATO
+ // ==========================================
+
+
+ // ==========================================
+ // INICIO - TESTAR ACESSO ADMINISTRATIVO
+ // ==========================================
+
+ app.get(
+     "/api/admin/verificar",
+     autenticar,
+     verificarAdmin,
+     (req, res) => {
+
+         return res.status(200).json({
+
+             mensagem: "Acesso administrativo autorizado!",
+
+             usuario_id: req.usuario.id,
+
+             perfil: "admin"
+
+         });
+
+     }
+ );
+
+ // ==========================================
+ // FIM - TESTAR ACESSO ADMINISTRATIVO
+ // ==========================================
+
+
+ // INICIO - LISTAR TODOS OS AGENDAMENTOS
+
+ app.get("/api/admin/agendamentos", autenticar, verificarAdmin, async (req, res) => {
+     try {
+         const resultado = await pool.query(`
+             SELECT
+                 a.id,
+                 u.nome AS cliente,
+                 b.nome AS barbeiro,
+                 s.nome AS servico,
+                 a.data_hora,
+                 a.status
+             FROM public.agendamentos a
+             INNER JOIN public.usuarios u ON u.id = a.usuario_id
+             INNER JOIN public.barbeiros b ON b.id = a.barbeiro_id
+             INNER JOIN public.servicos s ON s.id = a.servico_id
+             ORDER BY a.data_hora DESC
+             LIMIT 500
+         `);
+
+         return res.json({ agendamentos: resultado.rows });
+     } catch (erro) {
+         console.error("Erro ao listar agendamentos:", erro.message);
+         return res.status(500).json({
+             mensagem: "Erro ao consultar agendamentos."
+         });
+     }
+ });
+
+ // FIM - LISTAR TODOS OS AGENDAMENTOS
+
+
+ // INICIO - LISTAR CLIENTES
+
+ app.get("/api/admin/clientes", autenticar, verificarAdmin, async (req, res) => {
+     try {
+         const resultado = await pool.query(`
+             SELECT id, nome, email, whatsapp
+             FROM public.usuarios
+             WHERE perfil = 'cliente'
+             ORDER BY nome ASC
+             LIMIT 500
+         `);
+
+         return res.json({ clientes: resultado.rows });
+     } catch (erro) {
+         console.error("Erro ao listar clientes:", erro.message);
+         return res.status(500).json({
+             mensagem: "Erro ao consultar clientes."
+         });
+     }
+ });
+
+ // FIM - LISTAR CLIENTES
+
+
+ // INICIO - LISTAR BARBEIROS
+
+ app.get("/api/admin/barbeiros", autenticar, verificarAdmin, async (req, res) => {
+     try {
+         const resultado = await pool.query(`
+             SELECT id, nome, especialidade
+             FROM public.barbeiros
+             ORDER BY nome ASC
+         `);
+
+         return res.json({ barbeiros: resultado.rows });
+     } catch (erro) {
+         console.error("Erro ao listar barbeiros:", erro.message);
+         return res.status(500).json({
+             mensagem: "Erro ao consultar barbeiros."
+         });
+     }
+ });
+
+ // FIM - LISTAR BARBEIROS
+
+
+
+// INICIO - LISTAR SERVICOS
+
+app.get("/api/admin/servicos", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const resultado = await pool.query(`
+            SELECT id, nome, descricao, preco, duracao_minutos, ativo
+            FROM public.servicos
+            ORDER BY nome ASC
+        `);
+
+        return res.status(200).json({
+            servicos: resultado.rows
+        });
+
+    } catch (erro) {
+        console.error("Erro ao listar serviços:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao consultar serviços."
+        });
+    }
+});
+
+// FIM - LISTAR SERVICOS
+
+
+// INICIO - VALIDAR DADOS DOS SERVICOS
+
+function validarServico(dados) {
+    const { nome, descricao, preco, duracao_minutos } = dados || {};
+
+    if (
+        typeof nome !== "string" ||
+        !nome.trim() ||
+        nome.trim().length > 150 ||
+        (descricao != null && typeof descricao !== "string") ||
+        (typeof descricao === "string" && descricao.trim().length > 1000)
+    ) {
+        return null;
+    }
+
+    const precoTexto = String(preco ?? "").trim().replace(",", ".");
+    const precoNumero = Number(precoTexto);
+    const duracao = Number(duracao_minutos);
+
+    if (
+        !/^\d+(\.\d{1,2})?$/.test(precoTexto) ||
+        !Number.isFinite(precoNumero) ||
+        precoNumero <= 0 ||
+        precoNumero > 99999.99 ||
+        !Number.isInteger(duracao) ||
+        duracao < 1 ||
+        duracao > 540
+    ) {
+        return null;
+    }
+
+    return {
+        nome: nome.trim(),
+        descricao: descricao?.trim() || null,
+        preco: precoNumero,
+        duracao_minutos: duracao
+    };
+}
+
+// FIM - VALIDAR DADOS DOS SERVICOS
+
+
+// INICIO - CADASTRAR SERVICO
+
+app.post("/api/admin/servicos", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const dados = validarServico(req.body);
+
+        if (!dados) {
+            return res.status(400).json({
+                mensagem: "Informe nome, preço e duração válidos."
+            });
+        }
+
+        const resultado = await pool.query(
+            `INSERT INTO public.servicos
+                (nome, descricao, preco, duracao_minutos)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id, nome, descricao, preco, duracao_minutos, ativo`,
+            [
+                dados.nome,
+                dados.descricao,
+                dados.preco,
+                dados.duracao_minutos
+            ]
+        );
+
+        return res.status(201).json({
+            mensagem: "Serviço cadastrado com sucesso!",
+            servico: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao cadastrar serviço:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao cadastrar serviço."
+        });
+    }
+});
+
+// FIM - CADASTRAR SERVICO
+
+
+// INICIO - EDITAR SERVICO
+
+app.put("/api/admin/servicos/:id", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const dados = validarServico(req.body);
+
+        if (!Number.isSafeInteger(id) || id <= 0 || !dados) {
+            return res.status(400).json({
+                mensagem: "ID ou dados do serviço inválidos."
+            });
+        }
+
+        const resultado = await pool.query(
+            `UPDATE public.servicos
+             SET nome = $1,
+                 descricao = $2,
+                 preco = $3,
+                 duracao_minutos = $4
+             WHERE id = $5
+             RETURNING id, nome, descricao, preco, duracao_minutos, ativo`,
+            [
+                dados.nome,
+                dados.descricao,
+                dados.preco,
+                dados.duracao_minutos,
+                id
+            ]
+        );
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Serviço não encontrado."
+            });
+        }
+
+        return res.status(200).json({
+            mensagem: "Serviço atualizado com sucesso!",
+            servico: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao editar serviço:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao atualizar serviço."
+        });
+    }
+});
+
+// FIM - EDITAR SERVICO
+
+
+// INICIO - ATIVAR OU DESATIVAR SERVICO
+
+app.patch("/api/admin/servicos/:id/status", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { ativo } = req.body || {};
+
+        if (
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            typeof ativo !== "boolean"
+        ) {
+            return res.status(400).json({
+                mensagem: "ID ou status inválido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `UPDATE public.servicos
+             SET ativo = $1
+             WHERE id = $2
+             RETURNING id, nome, ativo`,
+            [ativo, id]
+        );
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Serviço não encontrado."
+            });
+        }
+
+        return res.status(200).json({
+            mensagem: ativo
+                ? "Serviço ativado com sucesso!"
+                : "Serviço desativado com sucesso!",
+            servico: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao alterar status do serviço:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao alterar status do serviço."
+        });
+    }
+});
+
+// FIM - ATIVAR OU DESATIVAR SERVICO
+
+
+ // INICIO - LISTAR MENSAGENS
+
+ app.get("/api/admin/mensagens", autenticar, verificarAdmin, async (req, res) => {
+     try {
+         const resultado = await pool.query(`
+             SELECT
+                 id,
+                 nome,
+                 telefone,
+                 email,
+                 assunto,
+                 mensagem,
+                 status,
+                 criado_em
+             FROM public.contatos
+             ORDER BY criado_em DESC
+             LIMIT 500
+         `);
+
+         return res.json({ mensagens: resultado.rows });
+     } catch (erro) {
+         console.error("Erro ao listar mensagens:", erro.message);
+         return res.status(500).json({
+             mensagem: "Erro ao consultar mensagens."
+         });
+     }
+ });
+ 
+
+ 
+// INICIO - ATUALIZAR STATUS DAS MENSAGENS
+
+app.patch("/api/admin/mensagens/:id/status", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { status } = req.body || {};
+
+        const statusPermitidos = [
+            "nao_lida",
+            "lida",
+            "respondida"
+        ];
+
+        if (
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            !statusPermitidos.includes(status)
+        ) {
+            return res.status(400).json({
+                mensagem: "ID ou status da mensagem inválido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `UPDATE public.contatos
+             SET status = $1
+             WHERE id = $2
+             RETURNING id, nome, status`,
+            [status, id]
+        );
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Mensagem não encontrada."
+            });
+        }
+
+        return res.status(200).json({
+            mensagem: "Status da mensagem atualizado com sucesso!",
+            contato: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao atualizar mensagem:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao atualizar o status da mensagem."
+        });
+    }
+});
+
+// FIM - ATUALIZAR STATUS DAS MENSAGENS
+
+ // FIM - LISTAR MENSAGENS
+
+
+
+
+
+
+
+ // INICIO - CANCELAR AGENDAMENTO PELO ADMINISTRADOR
+
+ app.patch(
+     "/api/admin/agendamentos/:id/cancelar",
+     autenticar,
+     verificarAdmin,
+     async (req, res) => {
+         try {
+             const id = Number(req.params.id);
+
+             if (!Number.isSafeInteger(id) || id <= 0) {
+                 return res.status(400).json({
+                     mensagem: "ID do agendamento inválido."
+                 });
+             }
+
+             const resultado = await pool.query(
+                 `UPDATE public.agendamentos
+                  SET status = 'cancelado'
+                  WHERE id = $1
+                    AND status = 'agendado'
+                    AND data_hora > NOW()
+                  RETURNING id, status`,
+                 [id]
+             );
+
+             if (resultado.rowCount === 0) {
+                 return res.status(409).json({
+                     mensagem: "Agendamento não encontrado, já cancelado ou com horário encerrado."
+                 });
+             }
+
+             return res.status(200).json({
+                 mensagem: "Agendamento cancelado com sucesso!",
+                 agendamento: resultado.rows[0]
+             });
+
+         } catch (erro) {
+             console.error(
+                 "Erro ao cancelar agendamento pelo administrador:",
+                 erro.message
+             );
+
+             return res.status(500).json({
+                 mensagem: "Não foi possível cancelar o agendamento."
+             });
+         }
+     }
+ );
+
+ // FIM - CANCELAR AGENDAMENTO PELO ADMINISTRADOR
+
+
+// INICIO - CADASTRAR BARBEIRO
+
+app.post("/api/admin/barbeiros", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const { nome, whatsapp, especialidade } = req.body || {};
+
+        if (
+            typeof nome !== "string" ||
+            !nome.trim() ||
+            nome.trim().length > 150 ||
+            (whatsapp != null && typeof whatsapp !== "string") ||
+            (especialidade != null && typeof especialidade !== "string")
+        ) {
+            return res.status(400).json({
+                mensagem: "Informe os dados válidos do barbeiro."
+            });
+        }
+
+        const nomeLimpo = nome.trim();
+        const whatsappLimpo = whatsapp?.trim() || null;
+        const especialidadeLimpa = especialidade?.trim() || null;
+
+        if (
+            (whatsappLimpo && whatsappLimpo.length > 20) ||
+            (especialidadeLimpa && especialidadeLimpa.length > 150)
+        ) {
+            return res.status(400).json({
+                mensagem: "Um dos campos ultrapassou o tamanho permitido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `INSERT INTO public.barbeiros
+                (nome, whatsapp, especialidade)
+             VALUES ($1, $2, $3)
+             RETURNING id, nome, whatsapp, especialidade, ativo`,
+            [nomeLimpo, whatsappLimpo, especialidadeLimpa]
+        );
+
+        return res.status(201).json({
+            mensagem: "Barbeiro cadastrado com sucesso!",
+            barbeiro: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao cadastrar barbeiro:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao cadastrar barbeiro."
+        });
+    }
+});
+
+// FIM - CADASTRAR BARBEIRO
+
+
+// INICIO - EDITAR BARBEIRO
+
+app.put("/api/admin/barbeiros/:id", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { nome, whatsapp, especialidade } = req.body || {};
+
+        if (
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            typeof nome !== "string" ||
+            !nome.trim() ||
+            nome.trim().length > 150 ||
+            (whatsapp != null && typeof whatsapp !== "string") ||
+            (especialidade != null && typeof especialidade !== "string")
+        ) {
+            return res.status(400).json({
+                mensagem: "Dados do barbeiro inválidos."
+            });
+        }
+
+        const nomeLimpo = nome.trim();
+        const whatsappLimpo = whatsapp?.trim() || null;
+        const especialidadeLimpa = especialidade?.trim() || null;
+
+        if (
+            (whatsappLimpo && whatsappLimpo.length > 20) ||
+            (especialidadeLimpa && especialidadeLimpa.length > 150)
+        ) {
+            return res.status(400).json({
+                mensagem: "Um dos campos ultrapassou o tamanho permitido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `UPDATE public.barbeiros
+             SET nome = $1,
+                 whatsapp = $2,
+                 especialidade = $3
+             WHERE id = $4
+             RETURNING id, nome, whatsapp, especialidade, ativo`,
+            [nomeLimpo, whatsappLimpo, especialidadeLimpa, id]
+        );
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Barbeiro não encontrado."
+            });
+        }
+
+        return res.status(200).json({
+            mensagem: "Barbeiro atualizado com sucesso!",
+            barbeiro: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao editar barbeiro:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao atualizar barbeiro."
+        });
+    }
+});
+
+// FIM - EDITAR BARBEIRO
+
+
+// INICIO - ATIVAR OU DESATIVAR BARBEIRO
+
+app.patch("/api/admin/barbeiros/:id/status", autenticar, verificarAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { ativo } = req.body || {};
+
+        if (
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            typeof ativo !== "boolean"
+        ) {
+            return res.status(400).json({
+                mensagem: "ID ou status inválido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `UPDATE public.barbeiros
+             SET ativo = $1
+             WHERE id = $2
+             RETURNING id, nome, ativo`,
+            [ativo, id]
+        );
+
+        if (resultado.rowCount === 0) {
+            return res.status(404).json({
+                mensagem: "Barbeiro não encontrado."
+            });
+        }
+
+        return res.status(200).json({
+            mensagem: ativo
+                ? "Barbeiro ativado com sucesso!"
+                : "Barbeiro desativado com sucesso!",
+            barbeiro: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error("Erro ao alterar status:", erro.message);
+
+        return res.status(500).json({
+            mensagem: "Erro ao alterar status do barbeiro."
+        });
+    }
+});
+
+// FIM - ATIVAR OU DESATIVAR BARBEIRO
+
+
+app.listen(PORT, () => {
+    console.log(
+        `Servidor rodando em http://localhost:${PORT}`
+    );
+});
+
+// ==========================================
+// FIM - SERVIDOR
+// ==========================================
