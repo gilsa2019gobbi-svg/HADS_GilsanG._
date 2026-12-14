@@ -54,10 +54,15 @@ const supabaseStorage = createClient(
 // ----- INICIO - FRONTEND DO MSBARBEARIAS -----
 
 const path = require("node:path");
+const { mountPublicFrontend } = require("./public-frontend");
+const { createLoginLimiter } = require("./login-limiter");
 
 const pastaFrontend = path.resolve(__dirname, "..");
 
-app.use(express.static(pastaFrontend));
+// CSP em modo de relatório durante a migração dos scripts inline.
+// Os demais cabeçalhos do Helmet já são aplicados às páginas e à API.
+app.use(helmet({ contentSecurityPolicy: { reportOnly: true } }));
+mountPublicFrontend(app, express, pastaFrontend);
 
 // ----- FIM - FRONTEND DO MSBARBEARIAS -----
 
@@ -66,13 +71,21 @@ app.use(express.static(pastaFrontend));
 
 // ----- INICIO - CONFIGURACAO DO SERVIDOR -----
 
-app.use(helmet());
+// Só confie em proxies quando a topologia tiver sido verificada.
+if (process.env.TRUST_PROXY_HOPS !== undefined) {
+    const hops = Number(process.env.TRUST_PROXY_HOPS);
+    if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+        throw new Error("TRUST_PROXY_HOPS deve ser um inteiro entre 0 e 10.");
+    }
+    app.set("trust proxy", hops === 0 ? false : hops);
+}
 
 app.use(cors({
     origin: "http://localhost:5500",
     credentials: true
 }));
 
+app.use(helmet());
 app.use(express.json({ limit: "20kb" }));
 
  // ----- INICIO - CONFIGURACAO DE FOTOS DOS BARBEIROS -----
@@ -497,7 +510,7 @@ app.post("/api/usuarios", async (req, res) => {
 
 // ----- INICIO - LOGIN DE USUARIOS -----
 
-app.post("/api/login", async (req, res) => {
+app.post("/api/login", createLoginLimiter(), async (req, res) => {
     try {
         const { email, senha } = req.body || {};
 

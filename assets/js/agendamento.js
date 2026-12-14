@@ -18,6 +18,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     let servicos = [];
     let horariosOcupados = [];
     let carregandoHorarios = false;
+    let consultaAtual = 0;
+    let controladorHorarios = null;
 
     // INICIO - EXIBIR MENSAGEM
     function mostrarMensagem(texto, tipo = "danger") {
@@ -118,6 +120,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ============================================
 
     async function atualizarHorarios() {
+        const consulta = ++consultaAtual;
+        controladorHorarios?.abort();
+        controladorHorarios = null;
+        carregandoHorarios = false;
 
         const barbeiroId = selectBarbeiro.value;
         const servicoId = selectServico.value;
@@ -178,6 +184,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         // INICIO - CONSULTAR HORARIOS OCUPADOS
         // ============================================
 
+        const controlador = new AbortController();
+        controladorHorarios = controlador;
         carregandoHorarios = true;
 
         selectHorario.innerHTML =
@@ -186,15 +194,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
 
             const resposta = await fetch(
-                `${API}/api/agendamentos/ocupados?barbeiro_id=${encodeURIComponent(barbeiroId)}&data=${encodeURIComponent(data)}`
+                `${API}/api/agendamentos/ocupados?barbeiro_id=${encodeURIComponent(barbeiroId)}&data=${encodeURIComponent(data)}`,
+                { signal: controlador.signal }
             );
 
+            if (consulta !== consultaAtual) return;
             if (!resposta.ok) {
                 throw new Error("Erro ao consultar horários.");
             }
 
             const dados = await resposta.json();
 
+            if (consulta !== consultaAtual) return;
             horariosOcupados = dados.horarios_ocupados || [];
 
             selectHorario.innerHTML =
@@ -351,6 +362,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
         } catch (erro) {
+            if (consulta !== consultaAtual || erro.name === "AbortError") return;
 
             // ============================================
             // INICIO - TRATAR ERRO
@@ -369,9 +381,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             // FIM - TRATAR ERRO
 
         } finally {
-
-            carregandoHorarios = false;
-
+            if (consulta === consultaAtual) {
+                carregandoHorarios = false;
+                controladorHorarios = null;
+            }
         }
 
         // FIM - CONSULTAR HORARIOS OCUPADOS
