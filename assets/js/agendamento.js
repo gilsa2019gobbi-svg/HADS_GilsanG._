@@ -120,281 +120,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ============================================
 
     async function atualizarHorarios() {
-        const consulta = ++consultaAtual;
+        const consulta=++consultaAtual;
         controladorHorarios?.abort();
-        controladorHorarios = null;
-        carregandoHorarios = false;
-
-        const barbeiroId = selectBarbeiro.value;
-        const servicoId = selectServico.value;
-        const data = inputData.value;
-
-        // ============================================
-        // INICIO - LIMPAR HORARIOS ANTERIORES
-        // ============================================
-
-        selectHorario.innerHTML =
-            '<option value="">Selecione um horário</option>';
-
-        botao.disabled = true;
-        horariosOcupados = [];
-
-        // FIM - LIMPAR HORARIOS ANTERIORES
-
-
-        // ============================================
-        // INICIO - VALIDAR CAMPOS
-        // ============================================
-
-        if (!barbeiroId || !servicoId || !data) {
-            return;
-        }
-
-        const servico = servicos.find(
-            s => String(s.id) === servicoId
-        );
-
-        if (!servico) {
-            return;
-        }
-
-        // FIM - VALIDAR CAMPOS
-
-
-        // ============================================
-        // INICIO - VERIFICAR DOMINGO
-        // ============================================
-
-        const diaSemana = new Date(
-            `${data}T12:00:00-03:00`
-        ).getUTCDay();
-
-        if (diaSemana === 0) {
-
-            selectHorario.innerHTML =
-                '<option value="">Barbearia fechada aos domingos</option>';
-
-            return;
-        }
-
-        // FIM - VERIFICAR DOMINGO
-
-
-        // ============================================
-        // INICIO - CONSULTAR HORARIOS OCUPADOS
-        // ============================================
-
-        const controlador = new AbortController();
-        controladorHorarios = controlador;
-        carregandoHorarios = true;
-
-        selectHorario.innerHTML =
-            '<option value="">Consultando horários...</option>';
-
-        try {
-
-            const resposta = await fetch(
-                `${API}/api/agendamentos/ocupados?barbeiro_id=${encodeURIComponent(barbeiroId)}&data=${encodeURIComponent(data)}`,
-                { signal: controlador.signal }
-            );
-
-            if (consulta !== consultaAtual) return;
-            if (!resposta.ok) {
-                throw new Error("Erro ao consultar horários.");
+        controladorHorarios=null;
+        carregandoHorarios=false;
+        selectHorario.innerHTML='<option value="">Selecione um horário</option>';
+        botao.disabled=true;
+        if(!selectBarbeiro.value||!selectServico.value||!inputData.value)return;
+        const controller=new AbortController();
+        controladorHorarios=controller;
+        carregandoHorarios=true;
+        selectHorario.innerHTML='<option value="">Consultando horários...</option>';
+        try{
+            const params=new URLSearchParams({barbeiro_id:selectBarbeiro.value,servico_id:selectServico.value,data:inputData.value});
+            const response=await fetch(API+"/api/v11/disponibilidade?"+params,{signal:controller.signal});
+            const dados=await response.json();
+            if(consulta!==consultaAtual)return;
+            if(!response.ok)throw new Error(dados.mensagem||"Erro ao consultar horários.");
+            selectHorario.innerHTML='<option value="">Selecione um horário</option>';
+            for(const item of dados.horarios||[]){
+                const option=document.createElement("option");
+                option.value=item.data_hora;option.textContent=item.horario;selectHorario.appendChild(option);
             }
-
-            const dados = await resposta.json();
-
-            if (consulta !== consultaAtual) return;
-            horariosOcupados = dados.horarios_ocupados || [];
-
-            selectHorario.innerHTML =
-                '<option value="">Selecione um horário</option>';
-
-            // ============================================
-            // INICIO - DEFINIR HORARIO DE FUNCIONAMENTO
-            // ============================================
-
-            const horaAbertura = 9;
-            const horaFechamento = 18;
-
-            const fechamento = new Date(
-                converterParaISO(data, "18:00")
-            );
-
-            const duracaoServico = Number(
-                servico.duracao_minutos
-            );
-
-            // FIM - DEFINIR HORARIO DE FUNCIONAMENTO
-
-
-            // ============================================
-            // INICIO - GERAR HORARIOS DISPONIVEIS
-            // ============================================
-
-            for (
-                let hora = horaAbertura;
-                hora < horaFechamento;
-                hora++
-            ) {
-
-                for (const minuto of [0, 30]) {
-
-                    // INICIO - FORMATAR HORARIO
-
-                    const horario =
-                        `${String(hora).padStart(2, "0")}:${String(minuto).padStart(2, "0")}`;
-
-                    // FIM - FORMATAR HORARIO
-
-
-                    // INICIO - CALCULAR INICIO DO SERVICO
-
-                    const inicio = new Date(
-                        converterParaISO(data, horario)
-                    );
-
-                    // FIM - CALCULAR INICIO DO SERVICO
-
-
-                    // INICIO - CALCULAR FIM DO SERVICO
-
-                    const fim = new Date(
-                        inicio.getTime() +
-                        duracaoServico * 60000
-                    );
-
-                    // FIM - CALCULAR FIM DO SERVICO
-
-
-                    // ============================================
-                    // INICIO - IMPEDIR HORARIOS PASSADOS
-                    // ============================================
-
-                    if (inicio <= new Date()) {
-                        continue;
-                    }
-
-                    // FIM - IMPEDIR HORARIOS PASSADOS
-
-
-                    // ============================================
-                    // INICIO - IMPEDIR SERVICO APOS AS 18H
-                    // ============================================
-
-                    if (fim > fechamento) {
-                        continue;
-                    }
-
-                    // FIM - IMPEDIR SERVICO APOS AS 18H
-
-
-                    // ============================================
-                    // INICIO - VERIFICAR HORARIOS OCUPADOS
-                    // ============================================
-
-                    const ocupado = horariosOcupados.some(item => {
-
-                        const inicioOcupado = new Date(
-                            item.data_hora
-                        );
-
-                        const duracaoOcupada = Number(
-                            item.duracao_minutos
-                        );
-
-                        const fimOcupado = new Date(
-                            inicioOcupado.getTime() +
-                            duracaoOcupada * 60000
-                        );
-
-                        // Verifica se os intervalos se sobrepoem
-
-                        return (
-                            inicio < fimOcupado &&
-                            fim > inicioOcupado
-                        );
-
-                    });
-
-                    if (ocupado) {
-                        continue;
-                    }
-
-                    // FIM - VERIFICAR HORARIOS OCUPADOS
-
-
-                    // ============================================
-                    // INICIO - ADICIONAR HORARIO DISPONIVEL
-                    // ============================================
-
-                    const opcao = document.createElement("option");
-
-                    opcao.value = horario;
-                    opcao.textContent = horario;
-
-                    selectHorario.appendChild(opcao);
-
-                    // FIM - ADICIONAR HORARIO DISPONIVEL
-
-                }
-
-            }
-
-            // ============================================
-            // FIM - GERAR HORARIOS DISPONIVEIS
-            // ============================================
-
-
-            // ============================================
-            // INICIO - VERIFICAR SE EXISTEM HORARIOS
-            // ============================================
-
-            if (selectHorario.options.length === 1) {
-
-                selectHorario.innerHTML =
-                    '<option value="">Nenhum horário disponível</option>';
-
-            }
-
-            // FIM - VERIFICAR SE EXISTEM HORARIOS
-
-
-        } catch (erro) {
-            if (consulta !== consultaAtual || erro.name === "AbortError") return;
-
-            // ============================================
-            // INICIO - TRATAR ERRO
-            // ============================================
-
-            selectHorario.innerHTML =
-                '<option value="">Erro ao consultar horários</option>';
-
-            mostrarMensagem(erro.message);
-
-            console.error(
-                "Erro ao atualizar horários:",
-                erro
-            );
-
-            // FIM - TRATAR ERRO
-
-        } finally {
-            if (consulta === consultaAtual) {
-                carregandoHorarios = false;
-                controladorHorarios = null;
-            }
+            if(selectHorario.options.length===1)selectHorario.innerHTML='<option value="">Nenhum horário disponível</option>';
+        }catch(error){
+            if(consulta!==consultaAtual||error.name==="AbortError")return;
+            selectHorario.innerHTML='<option value="">Erro ao consultar horários</option>';
+            mostrarMensagem(error.message);
+        }finally{
+            if(consulta===consultaAtual){carregandoHorarios=false;controladorHorarios=null;}
         }
-
-        // FIM - CONSULTAR HORARIOS OCUPADOS
-
     }
-
-    // ============================================
-    // FIM - ATUALIZAR HORARIOS
-    // ============================================
-
 
     // INICIO - VALIDAR SELECAO
     function validarSelecao() {
@@ -445,10 +201,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 body: JSON.stringify({
                     servico_id: selectServico.value,
                     barbeiro_id: selectBarbeiro.value,
-                    data_hora: converterParaISO(
-                        inputData.value,
-                        selectHorario.value
-                    )
+                    data_hora: selectHorario.value
                 })
             });
 

@@ -1,0 +1,191 @@
+"use strict";
+document.addEventListener("DOMContentLoaded",async()=>{
+    const $=id=>document.getElementById(id);
+    const prefix="/api/v11";
+    const say=(msg,error=false)=>{$("status").textContent=msg;$("status").className=error?"text-danger":"text-success";};
+    const api=async(path,method="GET",body)=>{
+        const options={method,credentials:"same-origin",cache:"no-store"};
+        if(body!==undefined){options.headers={"Content-Type":"application/json"};options.body=JSON.stringify(body);}
+        const r=await fetch(path,options),data=await r.json();
+        if(!r.ok)throw new Error(data.mensagem||"Não foi possível realizar a operação.");
+        return data;
+    };
+    const v=(id)=>$(id).value;
+    const checked=id=>$(id).checked;
+    const dateLocal=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const fmt=val=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(val));
+    const money=x=>Number(x).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+    const opt=(value,name)=>{const o=document.createElement("option");o.value=value;o.textContent=name;return o;};
+    function select(id,items,placeholder,labels=x=>x.nome){
+        const el=$(id),old=el.value;
+        el.replaceChildren(opt("",placeholder),...items.map(x=>opt(String(x.id),labels(x))));
+        if([...el.options].some(x=>x.value===old))el.value=old;
+    }
+    function btn(label,fn){
+        const b=document.createElement("button");b.type="button";b.className="btn btn-outline-secondary btn-sm";b.textContent=label;
+        b.addEventListener("click",async()=>{b.disabled=true;try{await fn();}catch(e){say(e.message,true);}finally{b.disabled=false;}});
+        return b;
+    }
+    function item(container,headline,details,buttons=[]){
+        const box=document.createElement("article");box.className="item";
+        const h=document.createElement("strong");h.textContent=headline;box.append(h);
+        const p=document.createElement("p");p.textContent=details;box.append(p);
+        if(buttons.length){const actions=document.createElement("div");actions.className="actions";actions.append(...buttons);box.append(actions);}
+        $(container).append(box);
+    }
+    const clear=id=>$(id).replaceChildren();
+    function bind(id,fn){
+        $(id).addEventListener("submit",async e=>{
+            e.preventDefault();const buttons=[...$(id).querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);
+            try{await fn();}catch(err){say(err.message,true);}finally{buttons.forEach(b=>b.disabled=false);}
+        });
+    }
+    function click(id,fn){$(id).addEventListener("click",async()=>{try{await fn();}catch(e){say(e.message,true);}});}
+    async function search(kind){
+        const data=await api(prefix+"/gestao/clientes?"+new URLSearchParams({q:v("busca-"+kind)}));
+        select("cliente-"+kind,data.clientes,"Selecione uma conta");
+    }
+    let access,barbers=[],services=[],packages=[],agendaVersion=0,slotVersion=0,tabVersion=0, pendingPurchase=null;
+    const admin=()=>access.admin===true;
+    async function base(){
+        const [b,s]=await Promise.all([api("/api/barbeiros"),api("/api/servicos")]);
+        barbers=b.barbeiros;services=s.servicos;
+        select("barbeiro-manual",admin()?barbers:barbers.filter(x=>String(x.id)===String(access.barbeiro_id)),"Selecione");
+        select("servico-manual",services,"Selecione");
+        select("barbeiro-bloqueio",barbers,"Todos");
+        select("barbeiro-acesso",barbers,"Selecione");
+        select("pacote-servico",services,"Qualquer serviço");
+    }
+    async function available(){
+        const current=++slotVersion;
+        $("horario-manual").replaceChildren(opt("","Selecione"));
+        if(!v("barbeiro-manual")||!v("servico-manual")||!v("data-agenda"))return;
+        const data=await api(prefix+"/disponibilidade?"+new URLSearchParams({barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data:v("data-agenda")}));
+        if(current!==slotVersion)return;
+        $("horario-manual").replaceChildren(opt("","Selecione"),...data.horarios.map(h=>opt(h.data_hora,h.horario)));
+    }
+    async function loadAgenda(){
+        const current=++agendaVersion;
+        const d=await api(prefix+"/gestao/agendamentos?"+new URLSearchParams({data:v("data-agenda")}));
+        if(current!==agendaVersion)return;
+        clear("lista-agenda");if(!d.agendamentos.length)item("lista-agenda","Nenhum atendimento","Não há reservas para esta data.");
+        for(const a of d.agendamentos){
+            const actions=[];
+            if(a.status==="agendado"&&new Date(a.data_hora)>new Date()&&(admin()||access.pode_agendar)){
+                actions.push(btn("Cancelar",async()=>{
+                    if(!confirm("Cancelar este agendamento?"))return;
+                    await api(prefix+"/gestao/agendamentos/"+a.id+"/cancelar","PATCH");await loadAgenda();await available();say("Agendamento cancelado.");
+                }));
+            }
+            if(a.status==="agendado"&&new Date(a.data_hora)<=new Date()&&(admin()||access.pode_concluir)){
+                actions.push(btn("Concluir",async()=>{
+                    const d=await api(prefix+"/gestao/agendamentos/"+a.id+"/pacotes");
+                    const box=document.createElement("div");box.className="actions";
+                    const sel=document.createElement("select");sel.className="form-select";sel.setAttribute("aria-label","Pacote a utilizar");sel.append(opt("","Sem pacote"),...d.pacotes.map(p=>opt(p.id,p.nome+" · saldo "+p.saldo)));
+                    box.append(sel,btn("Confirmar conclusão",async()=>{await api(prefix+"/gestao/agendamentos/"+a.id+"/concluir","PATCH",{pacote_cliente_id:sel.value||null});await loadAgenda();say("Atendimento concluído.");}),btn("Fechar",()=>box.remove()));
+                    const parent=document.getElementById("lista-agenda");parent.append(box);sel.focus();box.scrollIntoView({block:"nearest"});
+                }));
+            }
+            if(admin()&&a.status==="concluido")actions.push(btn("Estornar crédito",async()=>{if(!confirm("Estornar o crédito utilizado, mantendo o atendimento concluído?"))return;await api(prefix+"/admin/agendamentos/"+a.id+"/estornar","POST");say("Crédito estornado.");}));
+            item("lista-agenda",fmt(a.data_hora)+" · "+a.cliente,a.barbeiro+" • "+a.servico+" • "+a.status,actions);
+        }
+    }
+    function minutes(x){if(x===1440)return "24:00";return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0");}
+    function parseTime(t,optional=false){
+        if(!t&&optional)return null;
+        if(!/^\d{2}:\d{2}$/.test(t))throw new Error("Horário inválido (HH:MM).");
+        const [h,m]=t.split(":").map(Number);
+        if(h>24||m>59||(h===24&&m!==0))throw new Error("Horário inválido.");
+        return h*60+m;
+    }
+    async function loadConfig(){
+        const [c,n]=await Promise.all([api(prefix+"/admin/configuracao"),api(prefix+"/admin/notificacoes")]);
+        $("notificacoes-status").textContent=(n.envio_automatico?"Envio SMTP habilitado pelo servidor.":"Envio SMTP desabilitado pelo servidor.")+" "+n.resumo.map(x=>x.estado+": "+x.quantidade).join(" · ");
+        $("nome").value=c.nome;$("intervalo").value=c.intervalo_minutos;$("notificacoes").checked=c.notificacoes_email;
+        clear("dias");
+        const labels=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+        for(const d of c.dias){
+            const row=document.createElement("div");row.className="dia";row.dataset.day=d.dia;
+            const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=d.ativo;check.dataset.field="ativo";label.append(check," "+labels[d.dia]);row.append(label);
+            for(const [field,name] of [["abertura","Abre"],["fechamento","Fecha"],["pausa_inicio","Pausa início"],["pausa_fim","Pausa fim"]]){
+                const l=document.createElement("label");l.textContent=name;const input=document.createElement("input");input.className="form-control";input.placeholder="HH:MM";input.maxLength=5;input.dataset.field=field;input.value=d[field]===null?"":minutes(d[field]);l.append(input);row.append(l);
+            }
+            $("dias").append(row);
+        }
+    }
+    async function loadBlocks(){
+        const d=await api(prefix+"/admin/bloqueios");clear("lista-bloqueios");
+        for(const x of d.bloqueios)item("lista-bloqueios",x.motivo,fmt(x.inicio)+" – "+fmt(x.fim)+" · "+(barbers.find(b=>String(b.id)===String(x.barbeiro_id))?.nome||"Todos / profissional inativo"),[btn("Remover",async()=>{if(!confirm("Remover bloqueio?"))return;await api(prefix+"/admin/bloqueios/"+x.id,"DELETE");await loadBlocks();say("Bloqueio removido.");})]);
+    }
+    async function loadPackages(){
+        const d=await api(prefix+"/admin/pacotes");packages=d.pacotes;
+        clear("lista-pacotes");select("pacote-compra",packages.filter(p=>p.ativo),"Selecione",p=>p.nome+" · "+money(p.preco));
+        for(const p of packages)item("lista-pacotes",p.nome,p.quantidade+" cortes • "+money(p.preco)+" • "+(p.ativo?"Ativo":"Inativo"),[btn("Editar",()=>{
+            for(const [id,value] of Object.entries({"pacote-id":p.id,"pacote-nome":p.nome,"pacote-quantidade":p.quantidade,"pacote-preco":p.preco,"pacote-validade":p.validade_dias??"","pacote-servico":p.servico_id??""}))$(id).value=value;
+            if(p.servico_id&&!services.some(s=>String(s.id)===String(p.servico_id))){$("pacote-servico").append(opt(p.servico_id,"Serviço inativo ("+p.servico_id+")"));$("pacote-servico").value=p.servico_id;}
+            $("pacote-ativo").checked=p.ativo;$("form-pacote").scrollIntoView({block:"start"});
+        })]);
+    }
+    async function loadAccess(){
+        const d=await api(prefix+"/admin/acessos");clear("lista-acessos");
+        for(const p of d.acessos)item("lista-acessos",p.nome,(barbers.find(x=>String(x.id)===String(p.barbeiro_id))?.nome||"Profissional inativo")+" · "+(p.ativo?"Ativo":"Inativo")+" · "+(p.pode_agendar?"Agendar ":"")+(p.pode_concluir?"Concluir":""),[btn("Editar",()=>{
+            select("cliente-acesso",[{id:p.usuario_id,nome:p.nome}],"Selecione");$("cliente-acesso").value=p.usuario_id;$("barbeiro-acesso").value=p.barbeiro_id;$("pode-agendar").checked=p.pode_agendar;$("pode-concluir").checked=p.pode_concluir;
+        }),btn("Revogar",async()=>{if(!confirm("Revogar o acesso deste profissional?"))return;await api(prefix+"/admin/acessos/"+p.usuario_id,"DELETE");await loadAccess();say("Acesso revogado.");})]);
+    }
+    async function showTab(name){
+        const current=++tabVersion;
+        document.querySelectorAll(".panel").forEach(p=>p.hidden=p.id!==name);
+        document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===name)));
+        try{await ({agenda:loadAgenda,config:loadConfig,bloqueios:loadBlocks,pacotes:loadPackages,acessos:loadAccess}[name])();if(current===tabVersion)say("");}catch(e){if(current===tabVersion)say(e.message,true);}
+    }
+    try{
+        access=(await api(prefix+"/gestao/me")).acesso;
+        document.querySelectorAll("[data-admin]").forEach(x=>x.hidden=!admin());
+        $("voltar").href=admin()?"admin.html":"index.html";
+        $("manual").hidden=!admin()&&!access.pode_agendar;
+        $("data-agenda").value=dateLocal();
+        await base();
+        $("app").hidden=false;
+        document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+        await showTab("agenda");
+    }catch(e){say(e.message+" Entre com uma conta autorizada.",true);return;}
+    click("atualizar-agenda",loadAgenda);
+    for(const id of ["barbeiro-manual","servico-manual","data-agenda"])$(id).addEventListener("change",async()=>{try{if(id==="data-agenda")await loadAgenda();await available();}catch(e){say(e.message,true);}});
+    for(const k of ["manual","compra","acesso"])click("buscar-"+k,()=>search(k));
+    bind("form-manual",async()=>{await api(prefix+"/gestao/agendamentos","POST",{usuario_id:v("cliente-manual"),barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data_hora:v("horario-manual")});await loadAgenda();await available();say("Agendamento criado.");});
+    bind("form-config",async()=>{
+        const dias=[...$("dias").children].map(row=>{
+            const val=k=>row.querySelector('[data-field="'+k+'"]').value;
+            return {dia:Number(row.dataset.day),ativo:row.querySelector('[data-field="ativo"]').checked,abertura:parseTime(val("abertura")),fechamento:parseTime(val("fechamento")),pausa_inicio:parseTime(val("pausa_inicio"),true),pausa_fim:parseTime(val("pausa_fim"),true)};
+        });
+        const result=await api(prefix+"/admin/configuracao","PUT",{dias,nome:v("nome"),intervalo_minutos:Number(v("intervalo")),notificacoes_email:checked("notificacoes")});say(result.mensagem);
+    });
+    bind("form-bloqueio",async()=>{
+        await api(prefix+"/admin/bloqueios","POST",{barbeiro_id:v("barbeiro-bloqueio")||null,inicio:v("inicio")+":00-03:00",fim:v("fim")+":00-03:00",motivo:v("motivo")});
+        $("form-bloqueio").reset();await loadBlocks();say("Bloqueio criado.");
+    });
+    click("novo-pacote",()=>{$("form-pacote").reset();$("pacote-id").value="";});
+    bind("form-pacote",async()=>{
+        const pid=v("pacote-id");
+        await api(prefix+"/admin/pacotes"+(pid?"/"+pid:""),pid?"PUT":"POST",{nome:v("pacote-nome"),quantidade:Number(v("pacote-quantidade")),preco:Number(v("pacote-preco")),validade_dias:v("pacote-validade")?Number(v("pacote-validade")):null,servico_id:v("pacote-servico")||null,ativo:checked("pacote-ativo")});
+        $("form-pacote").reset();$("pacote-id").value="";await loadPackages();say("Pacote salvo.");
+    });
+    async function loadBalances(){
+        if(!v("cliente-compra"))throw new Error("Selecione o cliente.");
+        const data=await api(prefix+"/admin/clientes/"+v("cliente-compra")+"/pacotes");clear("lista-saldos");
+        for(const p of data.pacotes)item("lista-saldos",p.nome,"Saldo "+p.saldo+"/"+p.quantidade+" • "+money(p.preco)+" • "+(p.expira_em?"Válido até "+fmt(p.expira_em):"Sem vencimento"));
+    }
+    click("saldo-cliente",loadBalances);
+    bind("form-compra",async()=>{
+        const user=v("cliente-compra"),pkg=v("pacote-compra");
+        if(!pendingPurchase||pendingPurchase.user!==user||pendingPurchase.pkg!==pkg){
+            if(!confirm("Registrar a aquisição manual deste pacote?"))return;
+            pendingPurchase={user,pkg,key:crypto.randomUUID()};
+        }
+        await api(prefix+"/admin/clientes/"+user+"/pacotes","POST",{pacote_id:pkg,chave:pendingPurchase.key});pendingPurchase=null;await loadBalances();say("Compra registrada.");
+    });
+    bind("form-acesso",async()=>{
+        await api(prefix+"/admin/acessos/"+v("cliente-acesso"),"PUT",{barbeiro_id:v("barbeiro-acesso"),ativo:true,pode_agendar:checked("pode-agendar"),pode_concluir:checked("pode-concluir")});
+        await loadAccess();say("Permissões salvas.");
+    });
+});

@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 const PUBLIC_PAGES = new Set([
-    "index.html", "admin.html", "agendamento.html", "blog.html",
+    "index.html", "admin.html", "gestao-v11.html", "agendamento.html", "blog.html",
     "contatos.html", "depoimentos.html", "empresa.html", "faq.html",
     "meus-agendamentos.html", "modelo.html", "planos.html",
     "politica-privacidade.html", "recuperar-senha.html", "redefinir-senha.html",

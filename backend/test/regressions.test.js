@@ -64,7 +64,7 @@ test("older booking response cannot overwrite the current selection", async () =
         return new Promise(resolve=>pending.push({url,resolve}));
     };
     const code = fs.readFileSync(path.join(__dirname,"../../assets/js/agendamento.js"),"utf8");
-    vm.runInNewContext(code,{document:doc,fetch,AbortController,console,Date,Intl});
+    vm.runInNewContext(code,{document:doc,fetch,AbortController,console,Date,Intl,URLSearchParams});
     await handlers.DOMContentLoaded();
     ids.servico.value="1";
     ids.barbeiro.value="1";
@@ -73,12 +73,12 @@ test("older booking response cannot overwrite the current selection", async () =
     ids.barbeiro.value="2";
     const second=ids.barbeiro.change();
     assert.equal(pending.length,2);
-    pending[1].resolve(response({horarios_ocupados:[{data_hora:"2099-01-05T09:00:00-03:00",duracao_minutos:30}]}));
+    pending[1].resolve(response({horarios:[{horario:"09:30",data_hora:"2099-01-05T12:30:00.000Z"}]}));
     await second;
     const current=ids.horario.options.map(x=>x.value);
-    assert.ok(current.includes("09:30"));
-    assert.ok(!current.includes("09:00"));
-    pending[0].resolve(response({horarios_ocupados:[]}));
+    assert.ok(current.includes("2099-01-05T12:30:00.000Z"));
+    assert.ok(!current.includes("2099-01-05T12:00:00.000Z"));
+    pending[0].resolve(response({horarios:[{horario:"09:00",data_hora:"2099-01-05T12:00:00.000Z"}]}));
     await first;
     assert.deepEqual(ids.horario.options.map(x=>x.value),current);
 });
