@@ -8,7 +8,7 @@ permissions:
 jobs:
   homologacao:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -53,6 +53,11 @@ jobs:
           for file in backend/migrations/baseline-v10.sql backend/migrations/002_v11.sql backend/migrations/003_security_review.sql backend/test/v11-db-smoke.sql; do
             docker exec -i "$DB_CONTAINER" psql -v ON_ERROR_STOP=1 -U fixture -d ms_v11_test_ci < "$file"
           done
-      - name: HTTP integration and concurrency
+      - name: Install Chromium for mobile test
+        working-directory: backend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: HTTP integration, mobile Chromium and local SMTP
         working-directory: backend
         run: node homologacao/http.cjs

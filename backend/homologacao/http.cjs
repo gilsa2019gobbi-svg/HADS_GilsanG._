@@ -36,6 +36,90 @@ async function user(name,profile){
  const hash=await bcrypt.hash(password,10);
  return (await pool.query("INSERT INTO public.usuarios(nome,email,senha_hash,perfil) VALUES($1,$2,$3,$4) RETURNING id,email",[name,email,hash,profile])).rows[0];
 }
+
+async function browserCheck({client,staff,barber,service,date}){
+ const {chromium}=require("playwright");
+ const browser=await chromium.launch({headless:true});
+ try{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  // Block all external network requests; only the disposable local app is used.
+  await context.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  const cookie=token=>({name:"msbarbearias_token",value:token.slice(token.indexOf("=")+1),url:base,httpOnly:true,sameSite:"Lax"});
+  const page=await context.newPage();
+  await context.addCookies([cookie(cookieAdmin)]);
+  await page.goto(base+"/gestao-v11.html");
+  await page.locator("#app").waitFor({state:"visible"});
+  await page.locator("#data-agenda").fill(date);
+  await page.locator("#lista-agenda .item").first().waitFor();
+  for(const section of ["config","bloqueios","pacotes","acessos"]){
+   await page.locator('[data-tab="'+section+'"]').click();
+   await page.locator("#"+section).waitFor({state:"visible"});
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
+   assert.equal(overflow,false,"mobile layout overflow: "+section);
+  }
+  await page.locator('[data-tab="config"]').click();
+  await page.locator("#dias .dia").first().waitFor();
+  assert.equal(await page.locator("#dias .dia").count(),7);
+  await context.clearCookies();await context.addCookies([cookie(cookieClient)]);
+  await page.goto(base+"/agendamento.html");
+  await page.locator("#barbeiro option").nth(1).waitFor({state:"attached"});
+  await page.locator("#servico option").nth(1).waitFor({state:"attached"});
+  await page.locator("#barbeiro").selectOption(String(barber));
+  await page.locator("#servico").selectOption(String(service));
+  await page.locator("#data").fill(date);
+  await page.locator("#horario option").nth(1).waitFor({state:"attached"});
+  await page.goto(base+"/meus-agendamentos.html");
+  await page.locator("#meus-pacotes summary").click();
+  await page.locator("#saldo-pacotes").getByText("4 cortes",{exact:true}).waitFor();
+  await context.clearCookies();await context.addCookies([cookie(cookieStaff)]);
+  await page.goto(base+"/gestao-v11.html");
+  // Staff permission was revoked earlier. The browser must not show admin/agenda.
+  await page.waitForFunction(()=>document.getElementById("status").textContent.includes("Acesso não autorizado"));
+  assert.equal(await page.locator("#app").isVisible(),false);
+  console.log("PASS: mobile Chromium admin modules, booking slots, customer packages and revoked staff");
+ }finally{await browser.close();}
+}
+async function smtpCheck(){
+ const net=require("node:net");
+ const nodemailer=require("nodemailer");
+ const {startNotifications}=require("../v11/notifications");
+ const received=[],sockets=new Set();
+ const server=net.createServer(socket=>{
+   sockets.add(socket);socket.on("close",()=>sockets.delete(socket));socket.on("error",()=>{});
+   socket.setEncoding("utf8");socket.write("220 localhost fixture SMTP\r\n");
+   let buffer="",dataMode=false,mail="",recipient="";
+   socket.on("data",chunk=>{
+    buffer+=chunk;let index;
+    while((index=buffer.indexOf("\r\n"))>=0){
+     const line=buffer.slice(0,index);buffer=buffer.slice(index+2);
+     if(dataMode){if(line==="."){received.push({recipient,mail});dataMode=false;socket.write("250 queued locally\r\n");}else mail+=line+"\n";continue;}
+     if(/^EHLO |^HELO /i.test(line)){socket.write("250 localhost\r\n");}
+     else if(/^MAIL FROM:/i.test(line)){mail="";recipient="";socket.write("250 OK\r\n");}
+     else if(/^RCPT TO:/i.test(line)){recipient=line;socket.write("250 OK\r\n");}
+     else if(line==="DATA"){dataMode=true;socket.write("354 End data with dot\r\n");}
+     else if(line==="QUIT"){socket.end("221 Bye\r\n");}
+     else socket.write("250 OK\r\n");
+    }
+   });
+ });
+ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+ let timer;
+ try{
+  timer=startNotifications({pool,env:{V11_NOTIFICATIONS_ENABLED:"true",V11_NOTIFICATION_TEST_RECIPIENT:"capture@example.invalid",SMTP_FROM:"fixture@example.invalid"},createTransport:()=>nodemailer.createTransport({host:"127.0.0.1",port:server.address().port,secure:false,ignoreTLS:true,connectionTimeout:3000,socketTimeout:5000})});
+  let sent=0;
+  for(let i=0;i<90;i++){
+   sent=(await pool.query("SELECT count(*)::int AS n FROM public.notificacoes WHERE estado='enviado'")).rows[0].n;
+   if(sent>0)break;
+   await new Promise(r=>setTimeout(r,500));
+  }
+  assert.ok(sent>0,"notification worker failed to deliver to local SMTP");
+  assert.ok(received.length>0);
+  assert.ok(received.every(m=>m.recipient.includes("capture@example.invalid")));
+  assert.ok(received[0].mail.includes("Message-ID:"));
+  console.log("PASS: notification queue delivered to local SMTP with forced test recipient");
+ }finally{if(timer)clearInterval(timer);for(const socket of sockets)socket.destroy();await new Promise(r=>server.close(r));}
+}
+
 async function run(){
  const db=(await pool.query("SELECT current_database() AS name")).rows[0];
  assert.ok(db.name.startsWith("ms_v11_test"));
@@ -103,5 +187,7 @@ async function run(){
  const sent=(await pool.query("SELECT count(*)::int AS n FROM public.notificacoes WHERE estado='enviado'")).rows[0].n;
  assert.equal(sent,0);
  console.log("PASS: delegated permission, manual booking, package snapshot, idempotency, consumption, refund, revocation and disabled delivery");
+ await browserCheck({client,staff,barber,service,date});
+ await smtpCheck();
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{child.kill("SIGTERM");await pool.end();});
