@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão | MS Barbearia</title>
+<link rel="stylesheet" href="./assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="./assets/css/gestao-v11.css">
+<script src="./assets/js/gestao-v11.js" defer></script>
+</head>
+<body>
+<header class="top"><strong>MS Barbearia <small>Gestão 1.1</small></strong><a id="voltar" href="index.html">Voltar</a></header>
+<main class="container py-3">
+<p id="status" role="status" aria-live="polite">Verificando acesso...</p>
+<div id="app" hidden>
+<nav class="tabs" aria-label="Módulos">
+<button data-tab="agenda">Agenda</button><button data-tab="config" data-admin>Horários</button>
+<button data-tab="bloqueios" data-admin>Bloqueios</button><button data-tab="pacotes" data-admin>Pacotes</button>
+<button data-tab="acessos" data-admin>Acessos</button>
+</nav>
+<section id="agenda" class="panel">
+<h1>Agenda do dia</h1>
+<label for="data-agenda">Data</label><input id="data-agenda" type="date" class="form-control mb-3">
+<button id="atualizar-agenda" type="button" class="btn btn-outline-secondary mb-3">Atualizar agenda</button>
+<div id="lista-agenda"></div>
+<details id="manual"><summary>Novo agendamento manual</summary>
+<form id="form-manual" class="form-grid">
+<label>Buscar cliente<input id="busca-manual" class="form-control" minlength="2" autocomplete="off"></label>
+<button type="button" id="buscar-manual" class="btn btn-outline-secondary">Buscar</button>
+<label>Cliente<select id="cliente-manual" required class="form-select"></select></label>
+<label>Barbeiro<select id="barbeiro-manual" required class="form-select"></select></label>
+<label>Serviço<select id="servico-manual" required class="form-select"></select></label>
+<label>Horário<select id="horario-manual" required class="form-select"></select></label>
+<button class="btn btn-main" type="submit">Agendar</button>
+</form></details>
+</section>
+<section id="config" class="panel" hidden>
+<h1>Configurações e horários</h1><p>As mudanças afetam novas reservas. Reservas existentes permanecem.</p>
+<form id="form-config">
+<label>Nome da barbearia<input id="nome" maxlength="100" required class="form-control"></label>
+<label>Intervalo de horários<select id="intervalo" class="form-select"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option></select></label>
+<div id="dias"></div>
+<label class="mt-3"><input type="checkbox" id="notificacoes"> Ativar confirmações, cancelamentos e lembretes por e-mail</label>
+<button class="btn btn-main mt-3" type="submit">Salvar configurações</button><p id="notificacoes-status" class="mt-3"></p>
+</form>
+</section>
+<section id="bloqueios" class="panel" hidden>
+<h1>Folgas e bloqueios</h1><form id="form-bloqueio" class="form-grid">
+<label>Profissional<select id="barbeiro-bloqueio" class="form-select"></select></label>
+<label>Início (Brasília)<input id="inicio" type="datetime-local" required class="form-control"></label>
+<label>Fim (Brasília)<input id="fim" type="datetime-local" required class="form-control"></label>
+<label>Motivo<input id="motivo" required maxlength="150" class="form-control"></label>
+<button class="btn btn-main">Criar bloqueio</button>
+</form><div id="lista-bloqueios"></div>
+</section>
+<section id="pacotes" class="panel" hidden>
+<h1>Pacotes de cortes</h1><p>Sem mensalidade obrigatória. O preço e as condições da compra ficam preservados.</p>
+<form id="form-pacote" class="form-grid">
+<input id="pacote-id" type="hidden">
+<label>Nome<input id="pacote-nome" required maxlength="100" class="form-control"></label>
+<label>Quantidade<input id="pacote-quantidade" type="number" min="1" max="100" required value="4" class="form-control"></label>
+<label>Preço (R$)<input id="pacote-preco" type="number" min="0" step=".01" required value="100" class="form-control"></label>
+<label>Validade em dias (opcional)<input id="pacote-validade" type="number" min="1" max="730" class="form-control"></label>
+<label>Serviço elegível<select id="pacote-servico" class="form-select"></select></label>
+<label><input id="pacote-ativo" type="checkbox" checked> Disponível para novas compras</label>
+<button class="btn btn-main">Salvar pacote</button><button id="novo-pacote" type="button" class="btn btn-outline-secondary">Limpar edição</button>
+</form><div id="lista-pacotes"></div>
+<h2>Registrar compra manual</h2>
+<form id="form-compra" class="form-grid">
+<label>Buscar cliente<input id="busca-compra" class="form-control" minlength="2" autocomplete="off"></label>
+<button type="button" id="buscar-compra" class="btn btn-outline-secondary">Buscar</button>
+<label>Cliente<select id="cliente-compra" required class="form-select"></select></label>
+<label>Pacote<select id="pacote-compra" required class="form-select"></select></label>
+<button class="btn btn-main">Registrar compra</button>
+<button id="saldo-cliente" type="button" class="btn btn-outline-secondary">Ver saldos do cliente</button>
+</form><div id="lista-saldos"></div>
+</section>
+<section id="acessos" class="panel" hidden>
+<h1>Acessos de barbeiros</h1><p>Vincule uma conta comum já cadastrada. Administradores atuais mantêm o acesso. O barbeiro só visualiza sua própria agenda.</p>
+<form id="form-acesso" class="form-grid">
+<label>Buscar conta<input id="busca-acesso" class="form-control" minlength="2" autocomplete="off"></label>
+<button id="buscar-acesso" type="button" class="btn btn-outline-secondary">Buscar</button>
+<label>Conta<select id="cliente-acesso" required class="form-select"></select></label>
+<label>Barbeiro<select id="barbeiro-acesso" required class="form-select"></select></label>
+<label><input type="checkbox" id="pode-agendar"> Criar e cancelar agendamentos</label>
+<label><input type="checkbox" id="pode-concluir"> Concluir atendimentos e utilizar pacotes</label>
+<button class="btn btn-main">Salvar acesso</button>
+</form><div id="lista-acessos"></div>
+</section>
+</div>
+</main></body></html>

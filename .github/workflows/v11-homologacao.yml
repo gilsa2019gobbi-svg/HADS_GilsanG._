@@ -1,0 +1,63 @@
+name: V1.1 - Homologacao isolada
+on:
+  push:
+    branches:
+      - feat/msbarbearia-v1.1
+permissions:
+  contents: read
+jobs:
+  homologacao:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only-local
+          POSTGRES_DB: ms_v11_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d ms_v11_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture-only-local@127.0.0.1:5432/ms_v11_test_ci
+      NODE_ENV: test
+      PORT: 3000
+      JWT_SECRET: fixture-jwt-only-for-disposable-ci-123456789
+      SUPABASE_URL: http://127.0.0.1:1
+      SUPABASE_SERVICE_ROLE_KEY: fixture-only-not-a-real-key
+      V11_NOTIFICATIONS_ENABLED: 'false'
+      FRONTEND_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Unit and regression tests
+        working-directory: backend
+        run: npm test
+      - name: Apply schema to disposable PostgreSQL and smoke test
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in backend/migrations/baseline-v10.sql backend/migrations/002_v11.sql backend/migrations/003_security_review.sql backend/test/v11-db-smoke.sql; do
+            docker exec -i "$DB_CONTAINER" psql -v ON_ERROR_STOP=1 -U fixture -d ms_v11_test_ci < "$file"
+          done
+      - name: Install Chromium for mobile test
+        working-directory: backend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: HTTP integration, mobile Chromium and local SMTP
+        working-directory: backend
+        run: node homologacao/http.cjs

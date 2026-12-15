@@ -54,10 +54,15 @@ const supabaseStorage = createClient(
 // ----- INICIO - FRONTEND DO MSBARBEARIAS -----
 
 const path = require("node:path");
+const { mountPublicFrontend } = require("./public-frontend");
+const { createLoginLimiter } = require("./login-limiter");
 
 const pastaFrontend = path.resolve(__dirname, "..");
 
-app.use(express.static(pastaFrontend));
+// CSP em modo de relatório durante a migração dos scripts inline.
+// Os demais cabeçalhos do Helmet já são aplicados às páginas e à API.
+app.use(helmet({ contentSecurityPolicy: { reportOnly: true } }));
+mountPublicFrontend(app, express, pastaFrontend);
 
 // ----- FIM - FRONTEND DO MSBARBEARIAS -----
 
@@ -66,13 +71,21 @@ app.use(express.static(pastaFrontend));
 
 // ----- INICIO - CONFIGURACAO DO SERVIDOR -----
 
-app.use(helmet());
+// Só confie em proxies quando a topologia tiver sido verificada.
+if (process.env.TRUST_PROXY_HOPS !== undefined) {
+    const hops = Number(process.env.TRUST_PROXY_HOPS);
+    if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+        throw new Error("TRUST_PROXY_HOPS deve ser um inteiro entre 0 e 10.");
+    }
+    app.set("trust proxy", hops === 0 ? false : hops);
+}
 
 app.use(cors({
     origin: "http://localhost:5500",
     credentials: true
 }));
 
+app.use(helmet());
 app.use(express.json({ limit: "20kb" }));
 
  // ----- INICIO - CONFIGURACAO DE FOTOS DOS BARBEIROS -----
@@ -497,7 +510,7 @@ app.post("/api/usuarios", async (req, res) => {
 
 // ----- INICIO - LOGIN DE USUARIOS -----
 
-app.post("/api/login", async (req, res) => {
+app.post("/api/login", createLoginLimiter(), async (req, res) => {
     try {
         const { email, senha } = req.body || {};
 
@@ -646,6 +659,9 @@ function criarTransportador() {
         host: SMTP_HOST,
         port: porta,
         secure: porta === 465,
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 30000,
         auth: {
             user: SMTP_USER,
             pass: SMTP_PASS
@@ -1202,185 +1218,6 @@ app.get("/api/agendamentos/ocupados", async (req, res) => {
 
 // ----- FIM - CONSULTAR HORARIOS OCUPADOS -----
 
-// ----- INICIO - CADASTRAR AGENDAMENTO -----
-
-app.post("/api/agendamentos", autenticar, async (req, res) => {
-    try {
-        const {
-            barbeiro_id,
-            servico_id,
-            data_hora
-        } = req.body || {};
-
-        if (
-            !/^[1-9]\d*$/.test(String(barbeiro_id || "")) ||
-            !/^[1-9]\d*$/.test(String(servico_id || "")) ||
-            typeof data_hora !== "string" ||
-            !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(data_hora) ||
-            !Number.isFinite(Date.parse(data_hora))
-        ) {
-            return res.status(400).json({
-                mensagem:
-                    "Informe barbeiro, serviço e data/hora válidos."
-            });
-        }
-
-        const inicio = new Date(data_hora);
-
-        if (inicio.getTime() <= Date.now()) {
-            return res.status(400).json({
-                mensagem: "Escolha uma data e horário futuros."
-            });
-        }
-
-        // Verificar barbeiro ativo.
-        const barbeiro = await pool.query(
-            `SELECT id
-             FROM public.barbeiros
-             WHERE id = $1
-               AND ativo = TRUE`,
-            [barbeiro_id]
-        );
-
-        if (barbeiro.rows.length === 0) {
-            return res.status(404).json({
-                mensagem: "Barbeiro não encontrado ou inativo."
-            });
-        }
-
-        // Verificar serviço ativo.
-        const servico = await pool.query(
-            `SELECT id, duracao_minutos
-             FROM public.servicos
-             WHERE id = $1
-               AND ativo = TRUE`,
-            [servico_id]
-        );
-
-        if (servico.rows.length === 0) {
-            return res.status(404).json({
-                mensagem: "Serviço não encontrado ou inativo."
-            });
-        }
-
-        const duracao = Number(
-            servico.rows[0].duracao_minutos
-        );
-
-        if (!Number.isInteger(duracao) || duracao <= 0) {
-            return res.status(400).json({
-                mensagem: "Duração do serviço inválida."
-            });
-        }
-
-        // Validar o expediente no fuso de São Paulo.
-        const formatador = new Intl.DateTimeFormat("en-US", {
-            timeZone: "America/Sao_Paulo",
-            weekday: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23"
-        });
-
-        const partes = Object.fromEntries(
-            formatador
-                .formatToParts(inicio)
-                .filter(parte =>
-                    ["weekday", "hour", "minute"]
-                        .includes(parte.type)
-                )
-                .map(parte => [parte.type, parte.value])
-        );
-
-        // Não abrir aos domingos.
-        if (partes.weekday === "Sun") {
-            return res.status(400).json({
-                mensagem:
-                    "A barbearia não funciona aos domingos."
-            });
-        }
-
-        const aberturaMinutos = 9 * 60;
-        const fechamentoMinutos = 18 * 60;
-
-        const inicioMinutos =
-            Number(partes.hour) * 60 +
-            Number(partes.minute);
-
-        const fimMinutos = inicioMinutos + duracao;
-
-        if (
-            inicioMinutos < aberturaMinutos ||
-            fimMinutos > fechamentoMinutos
-        ) {
-            return res.status(400).json({
-                mensagem:
-                    "Escolha um horário entre 09h e 18h, considerando a duração do serviço."
-            });
-        }
-
-        // Salvar agendamento.
-        const resultado = await pool.query(
-            `INSERT INTO public.agendamentos
-                (
-                    usuario_id,
-                    barbeiro_id,
-                    servico_id,
-                    data_hora,
-                    duracao_minutos
-                )
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING
-                id,
-                usuario_id,
-                barbeiro_id,
-                servico_id,
-                data_hora,
-                duracao_minutos,
-                status`,
-            [
-                req.usuario.id,
-                barbeiro_id,
-                servico_id,
-                data_hora,
-                duracao
-            ]
-        );
-
-        return res.status(201).json({
-            mensagem: "Agendamento realizado com sucesso!",
-            agendamento: resultado.rows[0]
-        });
-
-    } catch (erro) {
-        // Conflito com horário ocupado no PostgreSQL.
-        if (erro.code === "23P01") {
-            return res.status(409).json({
-                mensagem:
-                    "Este horário está ocupado. Escolha outro."
-            });
-        }
-
-        if (erro.code === "23503") {
-            return res.status(400).json({
-                mensagem:
-                    "Cliente, barbeiro ou serviço inválido."
-            });
-        }
-
-        console.error(
-            "Erro ao criar agendamento:",
-            erro.message
-        );
-
-        return res.status(500).json({
-            mensagem: "Erro ao realizar agendamento."
-        });
-    }
-});
-
-// ----- FIM - CADASTRAR AGENDAMENTO -----
-
 // ----- INICIO - LISTAR MEUS AGENDAMENTOS -----
 
 app.get(
@@ -1395,7 +1232,8 @@ app.get(
                     a.duracao_minutos,
                     a.status,
                     s.nome AS servico,
-                    s.preco,
+                    COALESCE(a.preco_servico,s.preco) AS preco,
+                    (a.preco_servico IS NOT NULL) AS preco_historico_confirmado,
                     b.nome AS barbeiro
                  FROM public.agendamentos a
                  INNER JOIN public.servicos s
@@ -1428,67 +1266,6 @@ app.get(
 );
 
 // ----- FIM - LISTAR MEUS AGENDAMENTOS -----
-
-// ----- INICIO - CANCELAR AGENDAMENTO DO CLIENTE -----
-
-app.patch(
-    "/api/agendamentos/:id/cancelar",
-    autenticar,
-    async (req, res) => {
-        try {
-            const id = Number(req.params.id);
-
-            if (
-                !Number.isSafeInteger(id) ||
-                id <= 0
-            ) {
-                return res.status(400).json({
-                    mensagem: "Agendamento inválido."
-                });
-            }
-
-            const resultado = await pool.query(
-                `UPDATE public.agendamentos
-                 SET status = 'cancelado'
-                 WHERE id = $1
-                   AND usuario_id = $2
-                   AND status = 'agendado'
-                   AND data_hora > NOW()
-                 RETURNING id, status`,
-                [
-                    id,
-                    req.usuario.id
-                ]
-            );
-
-            if (resultado.rowCount === 0) {
-                return res.status(404).json({
-                    mensagem:
-                        "Agendamento não encontrado ou não pode ser cancelado."
-                });
-            }
-
-            return res.status(200).json({
-                mensagem:
-                    "Agendamento cancelado com sucesso!",
-                agendamento: resultado.rows[0]
-            });
-
-        } catch (erro) {
-            console.error(
-                "Erro ao cancelar agendamento:",
-                erro.message
-            );
-
-            return res.status(500).json({
-                mensagem:
-                    "Erro ao cancelar agendamento."
-            });
-        }
-    }
-);
-
-// ----- FIM - CANCELAR AGENDAMENTO DO CLIENTE -----
 
 // ----- INICIO - CADASTRAR MENSAGEM DE CONTATO -----
 
@@ -2219,65 +1996,6 @@ app.post(
 // ----- FIM - RESPONDER MENSAGEM ADMIN -----
 
 
-
-// ----- INICIO - CANCELAR AGENDAMENTO ADMIN -----
-
-app.patch(
-    "/api/admin/agendamentos/:id/cancelar",
-    autenticar,
-    verificarAdmin,
-    async (req, res) => {
-        try {
-            const id = Number(req.params.id);
-
-            if (
-                !Number.isSafeInteger(id) ||
-                id <= 0
-            ) {
-                return res.status(400).json({
-                    mensagem:
-                        "ID do agendamento inválido."
-                });
-            }
-
-            const resultado = await pool.query(
-                `UPDATE public.agendamentos
-                 SET status = 'cancelado'
-                 WHERE id = $1
-                   AND status = 'agendado'
-                   AND data_hora > NOW()
-                 RETURNING id, status`,
-                [id]
-            );
-
-            if (resultado.rowCount === 0) {
-                return res.status(409).json({
-                    mensagem:
-                        "Agendamento não encontrado, já cancelado ou com horário encerrado."
-                });
-            }
-
-            return res.status(200).json({
-                mensagem:
-                    "Agendamento cancelado com sucesso!",
-                agendamento: resultado.rows[0]
-            });
-
-        } catch (erro) {
-            console.error(
-                "Erro ao cancelar agendamento pelo administrador:",
-                erro.message
-            );
-
-            return res.status(500).json({
-                mensagem:
-                    "Não foi possível cancelar o agendamento."
-            });
-        }
-    }
-);
-
-// ----- FIM - CANCELAR AGENDAMENTO ADMIN -----
 
 // ----- INICIO - VALIDAR DADOS DOS BARBEIROS -----
 
@@ -3433,6 +3151,10 @@ app.delete(
 
 
 
+
+// Módulos da V1.1 (rotas e regras isoladas do legado).
+require("./v11/routes").mountV11(app,{pool,autenticar,verificarAdmin});
+require("./v11/notifications").startNotifications({pool,createTransport:criarTransportador});
 
 // ----- INICIO - INICIAR SERVIDOR -----
 
