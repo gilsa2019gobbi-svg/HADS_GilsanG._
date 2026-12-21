@@ -1,8 +1,10 @@
 "use strict";
 document.addEventListener("DOMContentLoaded",async()=>{
     const $=id=>document.getElementById(id);
+    const integrado=document.body.classList.contains("v11-integrated");
+    const modulos=new Set(["agenda","config","bloqueios","pacotes","acessos"]);
     const prefix="/api/v11";
-    const say=(msg,error=false)=>{$("status").textContent=msg;$("status").className=error?"text-danger":"text-success";};
+    const say=(msg,error=false)=>{$("status").textContent=msg;$("status").className=error?"alert alert-danger":"alert alert-success";$("status").hidden=!msg;};
     const api=async(path,method="GET",body)=>{
         const options={method,credentials:"same-origin",cache:"no-store"};
         if(body!==undefined){options.headers={"Content-Type":"application/json"};options.body=JSON.stringify(body);}
@@ -134,20 +136,35 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }
     async function showTab(name){
         const current=++tabVersion;
-        document.querySelectorAll(".panel").forEach(p=>p.hidden=p.id!==name);
-        document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===name)));
+        if(!integrado){
+            document.querySelectorAll(".v11-root .panel").forEach(p=>p.hidden=p.id!==name);
+            document.querySelectorAll(".v11-root [data-tab]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===name)));
+        }
         try{await ({agenda:loadAgenda,config:loadConfig,bloqueios:loadBlocks,pacotes:loadPackages,acessos:loadAccess}[name])();if(current===tabVersion)say("");}catch(e){if(current===tabVersion)say(e.message,true);}
     }
     try{
         access=(await api(prefix+"/gestao/me")).acesso;
         document.querySelectorAll("[data-admin]").forEach(x=>x.hidden=!admin());
-        $("voltar").href=admin()?"admin.html":"index.html";
+        if(!integrado&&admin()){window.location.replace("admin.html#agenda");return;}
+        if(!integrado)$("voltar").href="index.html";
         $("manual").hidden=!admin()&&!access.pode_agendar;
         $("data-agenda").value=dateLocal();
         await base();
         $("app").hidden=false;
-        document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-        await showTab("agenda");
+        if(integrado){
+            document.querySelectorAll("#menu-admin [data-secao]").forEach(link=>{
+                if(modulos.has(link.dataset.secao)){
+                    link.addEventListener("click",()=>showTab(link.dataset.secao));
+                }
+            });
+            const rota=decodeURIComponent(window.location.hash.slice(1));
+            if(modulos.has(rota)){
+                document.querySelector('#menu-admin [data-secao="'+rota+'"]')?.click();
+            }
+        }else{
+            document.querySelectorAll(".v11-root [data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+            await showTab("agenda");
+        }
     }catch(e){say(e.message+" Entre com uma conta autorizada.",true);return;}
     click("atualizar-agenda",loadAgenda);
     for(const id of ["barbeiro-manual","servico-manual","data-agenda"])$(id).addEventListener("change",async()=>{try{if(id==="data-agenda")await loadAgenda();await available();}catch(e){say(e.message,true);}});

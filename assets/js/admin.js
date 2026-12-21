@@ -325,6 +325,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         });
 
+    // ----- INICIO - SUBMENUS RESPONSIVOS DO PAINEL -----
+    document.querySelectorAll("#menu-admin .menu-expandir").forEach(botao => {
+        botao.addEventListener("click", () => {
+            const submenu = document.getElementById(botao.getAttribute("aria-controls"));
+            if (!submenu) return;
+            const aberto = botao.getAttribute("aria-expanded") === "true";
+            botao.setAttribute("aria-expanded", String(!aberto));
+            submenu.hidden = aberto;
+        });
+    });
+    document.querySelectorAll("#menu-admin .menu-sub [data-secao]").forEach(link => {
+        link.addEventListener("click", () => {
+            const grupo = link.closest(".menu-sub");
+            const controle = document.querySelector('#menu-admin .menu-expandir[aria-controls="' + grupo.id + '"]');
+            controle?.setAttribute("aria-expanded", "true");
+            grupo.hidden = false;
+        });
+    });
+    // ----- FIM - SUBMENUS RESPONSIVOS DO PAINEL -----
+
     // FIM - NAVEGACAO DO PAINEL
 
 
