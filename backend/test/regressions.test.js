@@ -82,3 +82,15 @@ test("older booking response cannot overwrite the current selection", async () =
     await first;
     assert.deepEqual(ids.horario.options.map(x=>x.value),current);
 });
+
+
+test("page CSP authorizes only existing inline scripts and blocks inline handlers", () => {
+    const { pagePolicy } = require("../public-frontend");
+    const crypto = require("node:crypto");
+    const script = "console.log('ok')";
+    const policy = pagePolicy("<script>" + script + "</script><script src='x.js'></script>");
+    assert.ok(policy.includes("'sha256-" + crypto.createHash("sha256").update(script).digest("base64") + "'"));
+    assert.ok(policy.includes("script-src-attr 'none'"));
+    assert.ok(!policy.split("; ").find(x=>x.startsWith("script-src ")).includes("'unsafe-inline'"));
+    assert.ok(policy.includes("frame-ancestors 'none'"));
+});

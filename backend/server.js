@@ -86,6 +86,10 @@ app.use(cors({
 }));
 
 app.use(helmet());
+app.use("/api", (req, res, next) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+});
 app.use(express.json({ limit: "20kb" }));
 
  // ----- INICIO - CONFIGURACAO DE FOTOS DOS BARBEIROS -----

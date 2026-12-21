@@ -1,9 +1,31 @@
+// ----- INICIO - ACESSIBILIDADE DOS CARROSSEIS -----
+const prefereMovimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function nomearControlesCarrossel(evento) {
+    const carrossel = evento.target;
+    carrossel.querySelectorAll(".owl-prev").forEach(botao => {
+        botao.removeAttribute("role");
+        botao.setAttribute("aria-label", "Slide anterior");
+    });
+    carrossel.querySelectorAll(".owl-next").forEach(botao => {
+        botao.removeAttribute("role");
+        botao.setAttribute("aria-label", "Próximo slide");
+    });
+    carrossel.querySelectorAll(".owl-dot").forEach((botao, indice) => {
+        botao.removeAttribute("role");
+        botao.setAttribute("aria-label", "Ir para o slide " + (indice + 1));
+        if (botao.classList.contains("active")) botao.setAttribute("aria-current", "true");
+        else botao.removeAttribute("aria-current");
+    });
+}
+$("#slide-principal, #saas-slide, #depoimentos").on("initialized.owl.carousel refreshed.owl.carousel translated.owl.carousel", nomearControlesCarrossel);
+// ----- FIM - ACESSIBILIDADE DOS CARROSSEIS -----
+
 //slide destaque
 $('#slide-principal').owlCarousel({
     loop: true,
     margin: 10,
     items: 1,
-    autoplay: true,
+    autoplay: !prefereMovimentoReduzido,
     nav: true,
     dots: false,
     autoplayTimeout: 3000,
@@ -25,7 +47,7 @@ $('#saas-slide').owlCarousel({
     loop: true,
     margin: 24,
     items: 1,
-    autoplay: true,
+    autoplay: !prefereMovimentoReduzido,
     nav: true,
     dots: true,
     autoplayTimeout: 3000,
@@ -92,7 +114,7 @@ document.querySelectorAll("#contador .display-4").forEach(el => obs.observe(el))
 $('#depoimentos').owlCarousel({
     loop: true,
     margin: 15,
-    autoplay: true,
+    autoplay: !prefereMovimentoReduzido,
     nav: false,
     dots: true,
     autoplayTimeout: 3000,

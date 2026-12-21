@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@100;200;300;400;500;600;700;800;900&display=swap');
 
 /* PADRÃO DE CORES */
 :root {
@@ -41,6 +40,7 @@ h6 {
 /* PADRÃO IMAGENS */
 img {
     width: 100%;
+    height: auto;
 }
 
 /* PADRÃO FUNDOS */
@@ -187,17 +187,17 @@ section {
 /* INICIO SLIDE PRINCIPAL */
 .slide1 {
     background: linear-gradient(rgba(8, 8, 8, 0.4),
-            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-1.jpg');
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-1.perf.webp');
 }
 
 .slide2 {
     background: linear-gradient(rgba(8, 8, 8, 0.4),
-            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-2.jpg');
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-2.perf.webp');
 }
 
 .slide3 {
     background: linear-gradient(rgba(8, 8, 8, 0.4),
-            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-3.jpg');
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-3.perf.webp');
 }
 
 /* TÍTULOS DO SLIDER */
@@ -281,7 +281,7 @@ section {
 /* INICIO CONTADOR */
 #contador {
     background: linear-gradient(rgba(8, 8, 8, 0.80),
-            rgba(25, 25, 25, 0.72)), url('../img/slide/slide-2.jpg');
+            rgba(25, 25, 25, 0.72)), url('../img/slide/slide-2.perf.webp');
 
     background-attachment: fixed;
     background-size: cover;
@@ -583,3 +583,27 @@ body > header.border-bottom.py-3 .btn-outline-secondary:hover { color: var(--pre
 .owl-prev:hover, .owl-next:hover { color: var(--preto) !important; }
 #contador .display-4 { color: var(--vermelho) !important; }
 /* FIM - IDENTIDADE VISUAL BILHALVA */
+
+
+/* ----- INICIO - ESTABILIDADE VISUAL E ACESSIBILIDADE ----- */
+#slide-principal { min-height: 100vh; }
+#slide-principal:not(.owl-loaded) { display: block; }
+#slide-principal:not(.owl-loaded) > .slide2,
+#slide-principal:not(.owl-loaded) > .slide3 { display: none !important; }
+#slide-principal.owl-loading { opacity: 1; }
+#saas-slide:not(.owl-loaded) { display: block; }
+#saas-slide:not(.owl-loaded) > .saas-slide:not(:first-child) { display: none; }
+#saas-slide .saas-slide img { aspect-ratio: 570 / 416; object-fit: cover; }
+.intro .intro-kicker { color: #806400 !important; font-weight: 700 !important; margin: 0 0 .5rem; max-width: none; }
+#slide-principal .hero-kicker { color: var(--branco); font-weight: 700; }
+#slide-principal h2, #slide-principal h1,
+.saas-slide .conteudo-bloco h2 { color: var(--branco) !important; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+/* ----- FIM - ESTABILIDADE VISUAL E ACESSIBILIDADE ----- */
+
+.servicos-box h3.h5 { margin-top: 24px; margin-bottom: 12px; }
+.equipe h3.h5 { margin-top: 24px; }
+footer h2.h5 { color: var(--vermelho) !important; }
