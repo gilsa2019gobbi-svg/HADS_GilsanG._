@@ -157,6 +157,7 @@
     <!-- FIM - ESTILO DO PAINEL -->
 
     <link rel="stylesheet" href="./assets/css/gestao-v11.css">
+    <link rel="stylesheet" href="./assets/css/relatorios.css">
 </head>
 
 <body class="v11-integrated">
@@ -248,6 +249,13 @@
                 <i class="bi bi-envelope"></i>
                 Mensagens
             </a>
+
+            <!-- ----- INICIO - MENU RELATORIOS ----- -->
+            <a href="#relatorios" data-secao="relatorios">
+                <i class="bi bi-bar-chart-line"></i>
+                Relatórios
+            </a>
+            <!-- ----- FIM - MENU RELATORIOS ----- -->
 
             <a href="#config" data-secao="config"><i class="bi bi-gear"></i> Configurações</a>
 
@@ -1317,6 +1325,60 @@
 
 
 
+
+<!-- ----- INICIO - RELATORIOS DIARIOS ----- -->
+<section id="relatorios" class="painel-secao" aria-labelledby="titulo-relatorios">
+    <h3 id="titulo-relatorios" class="mb-2">Relatórios</h3>
+    <p class="text-muted mb-3">Acompanhe os cortes e atendimentos concluídos por profissional.</p>
+    <div class="tabela-container mt-0">
+        <form id="form-relatorio" class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-4">
+                <label class="form-label" for="relatorio-data">Data</label>
+                <input id="relatorio-data" type="date" class="form-control" required>
+            </div>
+            <div class="col-12 col-sm-auto">
+                <button type="submit" class="btn btn-laranja" id="relatorio-atualizar">
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Atualizar relatório
+                </button>
+            </div>
+        </form>
+        <div id="relatorio-aviso" class="alert alert-info mt-3 mb-0" role="status" aria-live="polite" hidden></div>
+    </div>
+    <div id="relatorio-resultado" hidden>
+        <div class="row g-3 mt-1">
+            <div class="col-6 col-lg-3"><div class="card-resumo relatorio-resumo">
+                <i class="bi bi-scissors" aria-hidden="true"></i>
+                <h3 id="relatorio-cortes" class="mb-1">0</h3><p>Cortes concluídos</p>
+            </div></div>
+            <div class="col-6 col-lg-3"><div class="card-resumo relatorio-resumo">
+                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                <h3 id="relatorio-atendimentos" class="mb-1">0</h3><p>Total de atendimentos</p>
+            </div></div>
+            <div class="col-6 col-lg-3"><div class="card-resumo relatorio-resumo">
+                <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                <h3 id="relatorio-faturamento" class="mb-1">R$ 0,00</h3><p>Faturamento estimado</p>
+            </div></div>
+            <div class="col-6 col-lg-3"><div class="card-resumo relatorio-resumo">
+                <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+                <h3 id="relatorio-pacotes" class="mb-1">0</h3><p>Atendimentos com pacote</p>
+            </div></div>
+        </div>
+        <div class="tabela-container">
+            <h4 class="mb-3">Atendimentos por barbeiro</h4>
+            <ul id="relatorio-barbeiros" class="list-unstyled mb-0"></ul>
+            <p id="relatorio-sem-atendimentos" class="text-muted mt-3 mb-0" hidden>Nenhum atendimento concluído nesta data.</p>
+        </div>
+        <div class="tabela-container relatorio-notas">
+            <h4 class="h6">Como o valor é calculado?</h4>
+            <p class="mb-2">São considerados apenas serviços concluídos no dia selecionado. Serviços avulsos usam o preço registrado no agendamento; cortes em pacotes usam o valor proporcional pago pelo pacote.</p>
+            <p class="mb-2"><strong>Não é saldo de caixa:</strong> o valor é uma estimativa dos serviços realizados. Pagamentos por Pix, dinheiro e cartão ainda não são confirmados automaticamente.</p>
+            <p id="relatorio-aviso-historico" class="mb-0 text-muted" hidden>Alguns agendamentos antigos não guardam o preço original: nesses casos, a estimativa usa o preço atual do serviço.</p>
+            <p class="mb-0 text-muted">A contagem de cortes considera serviços cujo nome contém “corte”; serviços como barba e sobrancelha entram no total de atendimentos.</p>
+        </div>
+    </div>
+</section>
+<!-- ----- FIM - RELATORIOS DIARIOS ----- -->
+
 <!-- ----- INICIO - MODULOS ADMINISTRATIVOS INTEGRADOS 1.1 ----- -->
 <div id="v11" class="v11-root">
   <p id="status" role="status" aria-live="polite" hidden></p>
@@ -1408,6 +1470,7 @@
     <script src="./assets/js/bootstrap.bundle.min.js"></script>
     <script src="./assets/js/admin.js"></script>
     <script src="./assets/js/gestao-v11.js"></script>
+    <script src="./assets/js/relatorios.js"></script>
     <!-- FIM - JAVASCRIPT -->
 
 </body>
