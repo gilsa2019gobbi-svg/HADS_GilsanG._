@@ -4,7 +4,7 @@ function notificationMessage(row,recipient,from){
     const labels={confirmacao:"Agendamento confirmado",lembrete:"Lembrete de atendimento",cancelamento:"Agendamento cancelado"};
     return {from,to:recipient,subject:labels[row.tipo],
         messageId:"<msbarbearia-v11-"+row.id+"@msbarbearia.local>",
-        text:labels[row.tipo]+"\nAtendimento: "+fmt(row.data_hora)+"\nServiço: "+row.servico+"\nBarbeiro: "+row.barbeiro+"\nMS Barbearia"};
+        text:labels[row.tipo]+"\nAtendimento: "+fmt(row.data_hora)+"\nServiço: "+row.servico+"\nBarbeiro: "+row.barbeiro+"\nBarbearia Bilhalva"};
 }
 function canSend(row){
     return row.notificacoes_email===true &&

@@ -2,14 +2,14 @@
 
 /* PADRÃO DE CORES */
 :root {
-    --vermelho: #ff2c02;
-    --vermelho-escuro: #c02203;
-    --vermelho-transparente: #ff2c0257;
+    --vermelho: #f8d313;
+    --vermelho-escuro: #d8b400;
+    --vermelho-transparente: #f8d31357;
     --branco: #ffffff;
-    --cinza-texto: #516171;
+    --cinza-texto: #595959;
     --cinza-claro: #f1f1f1;
-    --azul-escuro: #092032;
-    --preto: #161414;
+    --azul-escuro: #191919;
+    --preto: #080808;
 }
 
 /* PADRÃO GERAL */
@@ -56,7 +56,7 @@ img {
 
 .intro h6 {
     font-weight: 700 !important;
-    color: var(--vermelho) !important;
+    color: #806400 !important;
 }
 
 .intro p {
@@ -96,7 +96,7 @@ section {
 
 /* INICIO SUPER TOPO */
 .top-nav {
-    background-color: var(--vermelho);
+    background-color: var(--preto);
     padding-top: 5px;
     padding-bottom: 5px;
 }
@@ -171,13 +171,13 @@ section {
 
 .btn-brand {
     background-color: var(--vermelho);
-    color: var(--branco);
+    color: #080808;
     border-color: var(--vermelho);
 }
 
 .btn-brand:hover {
     background-color: var(--vermelho-escuro);
-    color: var(--branco);
+    color: #080808;
     border-color: var(--vermelho-escuro);
 }
 
@@ -186,18 +186,18 @@ section {
 
 /* INICIO SLIDE PRINCIPAL */
 .slide1 {
-    background: linear-gradient(rgba(9, 32, 50, 0.4),
-            rgba(9, 32, 50, 0.6)), url('../img/slide/slide-1.jpg');
+    background: linear-gradient(rgba(8, 8, 8, 0.4),
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-1.jpg');
 }
 
 .slide2 {
-    background: linear-gradient(rgba(9, 32, 50, 0.4),
-            rgba(9, 32, 50, 0.6)), url('../img/slide/slide-2.jpg');
+    background: linear-gradient(rgba(8, 8, 8, 0.4),
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-2.jpg');
 }
 
 .slide3 {
-    background: linear-gradient(rgba(9, 32, 50, 0.4),
-            rgba(9, 32, 50, 0.6)), url('../img/slide/slide-3.jpg');
+    background: linear-gradient(rgba(8, 8, 8, 0.4),
+            rgba(8, 8, 8, 0.6)), url('../img/slide/slide-3.jpg');
 }
 
 /* TÍTULOS DO SLIDER */
@@ -280,8 +280,8 @@ section {
 
 /* INICIO CONTADOR */
 #contador {
-    background: linear-gradient(rgba(224, 34, 5, 0.733),
-            rgba(231, 3, 3, 0.562)), url('../img/slide/slide-2.jpg');
+    background: linear-gradient(rgba(8, 8, 8, 0.80),
+            rgba(25, 25, 25, 0.72)), url('../img/slide/slide-2.jpg');
 
     background-attachment: fixed;
     background-size: cover;
@@ -342,8 +342,8 @@ section {
 
 .saas-slide .mascara-bloco {
     background: linear-gradient(to bottom,
-            rgba(9, 32, 50, 0.0),
-            rgba(0, 9, 15, 0.8));
+            rgba(8, 8, 8, 0.0),
+            rgba(0, 0, 0, 0.8));
     position: absolute;
     width: 100%;
     height: 170px;
@@ -445,7 +445,7 @@ section {
 /* INICIO ACCORDION */
 .accordion-button {
     background-color: var(--vermelho);
-    color: var(--branco);
+    color: #080808;
 }
 
 .accordion-button:focus {
@@ -455,7 +455,7 @@ section {
 
 .accordion-button:not(.collapsed) {
     background-color: var(--vermelho-escuro);
-    color: var(--branco);
+    color: #080808;
 }
 
 .accordion-item {
@@ -469,11 +469,11 @@ section {
 }
 
 .accordion-button:not(.collapsed)::after {
-    filter: invert(1);
+    filter: none;
 }
 
 .accordion-button::after {
-    filter: invert(1);
+    filter: none;
 }
 
 /* FIM ACCORDION */
@@ -510,11 +510,11 @@ section {
 
 /* INICIO FOOTER */
 footer {
-    background-color: var(--vermelho) !important;
+    background-color: var(--preto) !important;
 }
 
 footer h5 {
-    color: var(--branco) !important;
+    color: var(--vermelho) !important;
 }
 
 /* FIM FOOTER */
@@ -523,12 +523,12 @@ footer h5 {
 /* INICIO PAGINAÇÃO */
 .page-item.active .page-link {
     background-color: var(--vermelho) !important;
-    color: var(--banco) !important;
+    color: #080808 !important;
     border: 1px solid var(--vermelho) !important;
 }
 
 .page-link {
-    color: var(--vermelho) !important;
+    color: #806400 !important;
 }
 
 .page-link:hover {
@@ -552,7 +552,7 @@ footer h5 {
 /* INICIO - RECUPERAR SENHA */
 
 .link-recuperar-senha {
-    color: var(--vermelho);
+    color: #806400;
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
@@ -560,8 +560,26 @@ footer h5 {
 }
 
 .link-recuperar-senha:hover {
-    color: #a82000;
+    color: #806400;
     text-decoration: underline;
 }
 
 /* FIM - RECUPERAR SENHA */
+
+/* INICIO - IDENTIDADE VISUAL BILHALVA */
+.navbar.bg-white { background-color: var(--preto) !important; }
+.navbar .navbar-brand, .navbar .nav-link { color: var(--branco) !important; }
+.navbar .navbar-brand span, .navbar .navbar-brand:hover, .navbar .nav-link:hover, .navbar .nav-link.active { color: var(--vermelho) !important; }
+.navbar .navbar-toggler { border-color: #777; }
+.navbar .navbar-toggler-icon { filter: invert(1); }
+body > header.border-bottom.py-3 { background-color: var(--preto) !important; }
+body > header.border-bottom.py-3 h3 { color: var(--branco) !important; }
+body > header.border-bottom.py-3 .btn-outline-dark,
+body > header.border-bottom.py-3 .btn-outline-secondary { color: var(--branco); border-color: #aaa; }
+body > header.border-bottom.py-3 .btn-outline-dark:hover,
+body > header.border-bottom.py-3 .btn-outline-secondary:hover { color: var(--preto); background-color: var(--vermelho); border-color: var(--vermelho); }
+.btn-brand:active, .btn-brand:focus-visible, .btn-brand:disabled { color: var(--preto); background-color: var(--vermelho-escuro); border-color: var(--vermelho-escuro); }
+.form-control:focus, .form-select:focus { border-color: var(--vermelho-escuro); box-shadow: 0 0 0 .25rem rgba(248, 211, 19, .25); }
+.owl-prev:hover, .owl-next:hover { color: var(--preto) !important; }
+#contador .display-4 { color: var(--vermelho) !important; }
+/* FIM - IDENTIDADE VISUAL BILHALVA */

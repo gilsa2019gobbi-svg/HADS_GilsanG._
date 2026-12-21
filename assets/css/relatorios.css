@@ -3,7 +3,7 @@
 #relatorios .relatorio-resumo{padding:20px;}
 #relatorios .relatorio-resumo h3{font-size:clamp(1.25rem,2vw,1.65rem);overflow-wrap:anywhere;}
 #relatorios .relatorio-resumo p{font-size:.9rem;line-height:1.3;}
-#relatorios .relatorio-resumo i{font-size:1.55rem;color:var(--laranja,#ff3200);}
+#relatorios .relatorio-resumo i{font-size:1.55rem;color:#806400;}
 #relatorios .relatorio-item{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));align-items:center;gap:14px;padding:16px 0;border-top:1px solid #e6e8eb;}
 #relatorios .relatorio-item:first-child{border-top:0;}
 #relatorios .relatorio-nome{font-weight:700;min-width:0;overflow-wrap:anywhere;}

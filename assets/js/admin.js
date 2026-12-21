@@ -1628,7 +1628,7 @@ if (contadorAtivos) {
                 `Olá, ${mensagem.nome}!\n\n` +
                 `\n\n` +
                 `Atenciosamente,\n` +
-                `Equipe MsBarbearias\n\n` +
+                `Equipe Barbearia Bilhalva\n\n` +
                 `--- Mensagem original ---\n` +
                 `${mensagem.mensagem}`;
 
@@ -1673,7 +1673,7 @@ if (contadorAtivos) {
                 `Olá, ${mensagem.nome}!\n\n` +
                 `\n\n` +
                 `Atenciosamente,\n` +
-                `Equipe MsBarbearias\n\n` +
+                `Equipe Barbearia Bilhalva\n\n` +
                 `--- Mensagem original ---\n` +
                 `${mensagem.mensagem}`;
 

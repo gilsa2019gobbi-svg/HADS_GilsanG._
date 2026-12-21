@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Painel Administrativo | MsBarbearias</title>
+    <title>Painel Administrativo | Barbearia Bilhalva</title>
 
     <!-- INICIO - BOOTSTRAP E ICONES -->
     <link rel="stylesheet" href="./assets/css/bootstrap.min.css">
@@ -16,9 +16,9 @@
     <!-- INICIO - ESTILO DO PAINEL -->
     <style>
         :root {
-            --laranja: #ff3200;
-            --escuro: #17212b;
-            --fundo: #f4f6f9;
+            --laranja: #f8d313;
+            --escuro: #191919;
+            --fundo: #f4f4f4;
         }
 
         body {
@@ -55,7 +55,7 @@
             display: block;
             padding: 13px 15px;
             margin-bottom: 7px;
-            color: #d6dce2;
+            color: #dddddd;
             text-decoration: none;
             border-radius: 8px;
             transition: 0.2s;
@@ -64,7 +64,7 @@
         .sidebar a:hover,
         .sidebar a.active {
             background: var(--laranja);
-            color: white;
+            color: #080808;
         }
 
         .sidebar a i {
@@ -97,7 +97,7 @@
 
         .card-resumo i {
             font-size: 32px;
-            color: var(--laranja);
+            color: #806400;
         }
 
         .card-resumo h3 {
@@ -127,13 +127,13 @@
 
         .btn-laranja {
             background: var(--laranja);
-            color: white;
+            color: #080808;
             border: none;
         }
 
         .btn-laranja:hover {
-            background: #d92b00;
-            color: white;
+            background: #d8b400;
+            color: #080808;
         }
 
         @media (max-width: 768px) {
@@ -153,6 +153,25 @@
                 align-items: flex-start;
             }
         }
+            .form-control:focus, .form-select:focus {
+            border-color: #d8b400;
+            box-shadow: 0 0 0 .25rem rgba(248, 211, 19, .25);
+        }
+        .btn-laranja:active, .btn-laranja:focus-visible {
+            background-color: #d8b400;
+            color: #080808;
+        }
+        .btn-outline-primary {
+            --bs-btn-color: #806400;
+            --bs-btn-border-color: #806400;
+            --bs-btn-hover-color: #080808;
+            --bs-btn-hover-bg: #f8d313;
+            --bs-btn-hover-border-color: #d8b400;
+            --bs-btn-active-color: #080808;
+            --bs-btn-active-bg: #d8b400;
+            --bs-btn-active-border-color: #d8b400;
+            --bs-btn-focus-shadow-rgb: 216, 180, 0;
+        }
     </style>
     <!-- FIM - ESTILO DO PAINEL -->
 
@@ -169,7 +188,7 @@
     <aside class="sidebar">
 
         <div class="logo">
-            <span>Ms</span>Barbearias.
+            Barbearia <span>Bilhalva</span>
         </div>
 
         <nav id="menu-admin">
@@ -291,7 +310,7 @@
             <div>
                 <h4 class="mb-1">Painel Administrativo</h4>
                 <small class="text-muted">
-                    Gerenciamento do MsBarbearias
+                    Gerenciamento da Barbearia Bilhalva
                 </small>
             </div>
 

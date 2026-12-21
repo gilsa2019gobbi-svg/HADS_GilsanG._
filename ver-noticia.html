@@ -7,7 +7,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Artigo | MsBarbearias</title>
+    <title>Artigo | Barbearia Bilhalva</title>
 
     <!-- ----- INICIO - ESTILOS ----- -->
 
@@ -22,12 +22,12 @@
 
     <style>
         body {
-            background: #17191b;
+            background: #191919;
             color: #f1f1f1;
         }
 
         .topo-noticia {
-            background: #111315;
+            background: #080808;
             padding: 22px 0;
         }
 
@@ -39,7 +39,7 @@
         }
 
         .logo-noticia span {
-            color: #ff3200;
+            color: #f8d313;
         }
 
         .logo-noticia:hover {
@@ -87,9 +87,9 @@
         }
 
         .btn-voltar {
-            background: #ff3200;
+            background: #f8d313;
             border: none;
-            color: #fff;
+            color: #080808;
             padding: 12px 22px;
             border-radius: 6px;
             text-decoration: none;
@@ -97,8 +97,8 @@
         }
 
         .btn-voltar:hover {
-            background: #d92b00;
-            color: #fff;
+            background: #d8b400;
+            color: #080808;
         }
     </style>
 
@@ -116,7 +116,7 @@
                     align-items-center gap-3">
 
             <a href="./index.html" class="logo-noticia">
-                <span>Ms</span>Barbearias.
+                Barbearia <span>Bilhalva</span>
             </a>
 
             <a href="./index.html#blog"
@@ -224,7 +224,7 @@
                     ).textContent = post.titulo;
 
                     document.title =
-                        `${post.titulo} | MsBarbearias`;
+                        `${post.titulo} | Barbearia Bilhalva`;
 
                     document.getElementById(
                         "artigo-resumo"
@@ -239,7 +239,7 @@
                     document.getElementById(
                         "artigo-data"
                     ).textContent =
-                        "Publicado por MsBarbearias em " +
+                        "Publicado por Barbearia Bilhalva em " +
                         data.toLocaleDateString("pt-BR", {
                             timeZone: "America/Sao_Paulo"
                         });

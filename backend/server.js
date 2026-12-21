@@ -760,7 +760,7 @@ app.post(
                 to: usuario.email,
 
                 subject:
-                    "MsBarbearias - Recuperação de senha",
+                    "Barbearia Bilhalva - Recuperação de senha",
 
                 text:
                     `Olá, ${usuario.nome}!\n\n` +
@@ -772,8 +772,8 @@ app.post(
 
                 html: `
                     <div style="font-family:Arial,sans-serif;">
-                        <h2 style="color:#ff3300;">
-                            MsBarbearias
+                        <h2 style="color:#806400;">
+                            Barbearia Bilhalva
                         </h2>
 
                         <p>Olá!</p>
@@ -787,8 +787,8 @@ app.post(
                             <a href="${link}"
                                style="
                                    display:inline-block;
-                                   background:#ff3300;
-                                   color:#ffffff;
+                                   background:#f8d313;
+                                   color:#080808;
                                    padding:12px 20px;
                                    text-decoration:none;
                                    border-radius:6px;
@@ -1945,7 +1945,7 @@ app.post(
                     from: process.env.RESEND_FROM,
                     to: [contato.email],
                     subject: `Re: ${contato.assunto}`,
-                    text: `Olá, ${contato.nome}!\n\n${resposta.trim()}\n\nAtenciosamente,\nEquipe MsBarbearias`
+                    text: `Olá, ${contato.nome}!\n\n${resposta.trim()}\n\nAtenciosamente,\nEquipe Barbearia Bilhalva`
                 })
             });
 
