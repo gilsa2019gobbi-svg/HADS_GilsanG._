@@ -7,6 +7,7 @@
 
     <title>Barbearia Bilhalva - Agendamento Online</title>
     <link rel="preload" as="image" href="./assets/img/slide/slide-1.perf.webp" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="/assets/img/pwa/intro-logo.webp" type="image/webp" fetchpriority="low" media="(prefers-reduced-motion: no-preference)">
     <link rel="canonical" href="https://hads-gilsang.onrender.com/">
     <meta name="description" content="Agende seu corte de cabelo e barba na Barbearia Bilhalva. Escolha o serviço, profissional e horário disponível pelo celular.">
 
@@ -31,6 +32,72 @@
     <link rel="stylesheet" href="/assets/css/pwa.css">
     <script src="/assets/js/pwa.js" defer></script>
     <!-- ----- FIM - PWA BILHALVA ----- -->
+    <style>
+/* ----- INICIO - ABERTURA ANIMADA BILHALVA ----- */
+.bilhalva-splash {
+    position: fixed; inset: 0; z-index: 2147483000;
+    display: grid; place-items: center; background: #000;
+    pointer-events: none; overflow: hidden; contain: layout paint style;
+    animation: bilhalva-splash-out 1500ms linear both;
+}
+.bilhalva-splash-logo {
+    position: relative; width: min(84vw, 420px, 76vh); aspect-ratio: 1;
+    border-radius: 50%; isolation: isolate;
+}
+.bilhalva-splash-layer {
+    position: absolute; inset: 0;
+    background: url("/assets/img/pwa/intro-logo.webp") center / 100% 100% no-repeat;
+    opacity: 0; border-radius: 50%;
+}
+.bilhalva-splash-playing .bilhalva-splash-left {
+    clip-path: polygon(31% 24%, 35% 24%, 65% 43%, 65% 47%, 62% 48%, 58% 46%, 31% 29%);
+    animation: bilhalva-razor-left 260ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-right {
+    clip-path: polygon(64% 24%, 68% 24%, 68% 29%, 42% 48%, 36% 48%, 35% 44%, 39% 40%);
+    animation: bilhalva-razor-right 260ms 245ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-date-left {
+    clip-path: inset(32% 61% 60% 19%);
+    animation: bilhalva-reveal 180ms 495ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-date-right {
+    clip-path: inset(32% 23% 60% 61%);
+    animation: bilhalva-reveal 180ms 495ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-name {
+    clip-path: inset(47% 6% 36% 6%);
+    animation: bilhalva-rise 250ms 620ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-caption {
+    clip-path: inset(63% 29% 31% 29%);
+    animation: bilhalva-reveal 180ms 815ms ease-out both;
+}
+.bilhalva-splash-playing .bilhalva-splash-full {
+    animation: bilhalva-reveal 150ms 980ms ease-out both;
+}
+@keyframes bilhalva-razor-left {
+    from { opacity: 0; transform: translate(-65%, -20%) rotate(-12deg); }
+    to { opacity: 1; transform: translate(0,0) rotate(0); }
+}
+@keyframes bilhalva-razor-right {
+    from { opacity: 0; transform: translate(65%, -20%) rotate(12deg); }
+    to { opacity: 1; transform: translate(0,0) rotate(0); }
+}
+@keyframes bilhalva-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bilhalva-rise {
+    from { opacity: 0; transform: translateY(3%); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes bilhalva-splash-out {
+    0%, 83% { opacity: 1; visibility: visible; }
+    100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bilhalva-splash { display: none !important; animation: none !important; }
+}
+/* ----- FIM - ABERTURA ANIMADA BILHALVA ----- */
+    </style>
 </head>
 
 
@@ -129,6 +196,69 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
 <body>
+<script>
+// ----- INICIO - ABERTURA ANIMADA BILHALVA -----
+(() => {
+    "use strict";
+    const key = "bilhalva:intro:v1";
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.hidden || location.hash) return;
+    const connection = navigator.connection;
+    if (connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType))) return;
+    // A sessão atual é a única em que a animação é exibida, sem cookies.
+    try {
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, "1");
+    } catch (_) { return; }
+    const overlay = document.createElement("div");
+    overlay.className = "bilhalva-splash";
+    overlay.setAttribute("aria-hidden", "true");
+    const graphic = document.createElement("div");
+    graphic.className = "bilhalva-splash-logo";
+    const layers = ["left", "right", "date-left", "date-right", "name", "caption", "full"];
+    for (const layer of layers) {
+        const element = document.createElement("span");
+        element.className = "bilhalva-splash-layer bilhalva-splash-" + layer;
+        graphic.appendChild(element);
+    }
+    overlay.appendChild(graphic);
+    let finished = false;
+    let deadline, loadDeadline;
+    function finish() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(deadline); clearTimeout(loadDeadline);
+        overlay.remove();
+        window.removeEventListener("pointerdown", finish, true);
+        window.removeEventListener("keydown", finish, true);
+        window.removeEventListener("pagehide", finish);
+        document.removeEventListener("visibilitychange", onVisibility);
+    }
+    function onVisibility() { if (document.hidden) finish(); }
+    // A abertura jamais retarda o site se a imagem estiver lenta ou indisponível.
+    deadline = setTimeout(finish, 1500);
+    loadDeadline = setTimeout(finish, 220);
+    window.addEventListener("pointerdown", finish, {capture:true, once:true});
+    window.addEventListener("keydown", finish, {capture:true, once:true});
+    window.addEventListener("pagehide", finish, {once:true});
+    document.addEventListener("visibilitychange", onVisibility);
+    overlay.addEventListener("animationend", event => {
+        if (event.target === overlay) finish();
+    });
+    document.body.prepend(overlay);
+    const logo = new Image();
+    logo.decoding = "async";
+    logo.fetchPriority = "low";
+    logo.onload = () => {
+        if (finished) return;
+        clearTimeout(loadDeadline);
+        overlay.classList.add("bilhalva-splash-playing");
+    };
+    logo.onerror = finish;
+    logo.src = "/assets/img/pwa/intro-logo.webp";
+})();
+// ----- FIM - ABERTURA ANIMADA BILHALVA -----
+</script>
 
 
     <!-- INICIO MENU E SUPER TOPO -->
