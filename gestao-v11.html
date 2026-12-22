@@ -7,9 +7,19 @@
 <link rel="stylesheet" href="./assets/css/bootstrap.min.css">
 <link rel="stylesheet" href="./assets/css/gestao-v11.css">
 <script src="./assets/js/gestao-v11.js" defer></script>
+    <!-- ----- INICIO - PWA BILHALVA ----- -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#090909">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Bilhalva">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/pwa/icon-180.png">
+    <link rel="stylesheet" href="/assets/css/pwa.css">
+    <script src="/assets/js/pwa.js" defer></script>
+    <!-- ----- FIM - PWA BILHALVA ----- -->
 </head>
 <body class="v11-standalone">
 <header class="top"><strong>Barbearia Bilhalva <small>Gestão 1.1</small></strong><a id="voltar" href="index.html">Voltar</a></header>
+<div class="bilhalva-install-area"><button type="button" class="bilhalva-install " data-bilhalva-install>Instalar aplicativo</button></div>
 <main class="container py-3 v11-root">
 <p id="status" role="status" aria-live="polite">Verificando acesso...</p>
 <div id="app" hidden>

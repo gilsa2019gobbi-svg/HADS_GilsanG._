@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const crypto = require("node:crypto");
 
 const PUBLIC_PAGES = new Set([
-    "index.html", "admin.html", "gestao-v11.html", "agendamento.html", "blog.html",
+    "offline.html", "index.html", "admin.html", "gestao-v11.html", "agendamento.html", "blog.html",
     "contatos.html", "depoimentos.html", "empresa.html", "faq.html",
     "meus-agendamentos.html", "modelo.html", "planos.html",
     "politica-privacidade.html", "recuperar-senha.html", "redefinir-senha.html",
@@ -28,6 +28,8 @@ function pagePolicy(html) {
     }
     return [
         "default-src 'self'",
+        "manifest-src 'self'",
+        "worker-src 'self'",
         "script-src 'self' " + [...hashes].join(" "),
         "script-src-attr 'none'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
@@ -52,6 +54,20 @@ function mountPublicFrontend(app, express, root) {
               maxAge: directory === "img" || directory === "fonts" ? "7d" : "1h" }
         ));
     }
+    // ----- INICIO - ARQUIVOS PWA NA RAIZ -----
+    app.get("/manifest.webmanifest", (req, res) => {
+        res.setHeader("Cache-Control", "no-cache");
+        res.type("application/manifest+json");
+        return res.sendFile(path.join(root, "manifest.webmanifest"));
+    });
+    app.get("/sw.js", (req, res) => {
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Service-Worker-Allowed", "/");
+        res.removeHeader("Content-Security-Policy-Report-Only");
+        res.type("application/javascript");
+        return res.sendFile(path.join(root, "sw.js"));
+    });
+    // ----- FIM - ARQUIVOS PWA NA RAIZ -----
     app.use((req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         const page = publicPage(req.path);
