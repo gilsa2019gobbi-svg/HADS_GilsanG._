@@ -2236,7 +2236,7 @@ if (contadorAtivos) {
                 "☆".repeat(Math.max(0, 5 - nota));
 
             estrelas.className = "fs-5";
-            estrelas.style.color = "#e5a000";
+            estrelas.style.color = "#806400";
 
             celulaNota.appendChild(estrelas);
             linha.appendChild(celulaNota);
