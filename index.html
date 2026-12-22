@@ -202,14 +202,20 @@ document.addEventListener("DOMContentLoaded", function () {
     "use strict";
     const key = "bilhalva:intro:v1";
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        document.hidden || location.hash) return;
+        document.hidden) return;
     const connection = navigator.connection;
     if (connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType))) return;
-    // A sessão atual é a única em que a animação é exibida, sem cookies.
+    // Exibe na primeira abertura e em recargas reais, mas não ao voltar de outra página.
+    const timing = window.performance;
+    const navigation = timing && typeof timing.getEntriesByType === "function"
+        ? timing.getEntriesByType("navigation")[0] : null;
+    const reload = navigation ? navigation.type === "reload"
+        : Boolean(timing && timing.navigation && timing.navigation.type === 1);
+    if (!reload && (location.hash || (navigation && navigation.type === "back_forward"))) return;
     try {
-        if (sessionStorage.getItem(key)) return;
+        if (!reload && sessionStorage.getItem(key)) return;
         sessionStorage.setItem(key, "1");
-    } catch (_) { return; }
+    } catch (_) { if (!reload) return; }
     const overlay = document.createElement("div");
     overlay.className = "bilhalva-splash";
     overlay.setAttribute("aria-hidden", "true");
