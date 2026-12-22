@@ -1,7 +1,7 @@
 "use strict";
 const {DomainError,fail,id,int,text,bool,validDate,instant,localDate,localInstant,normalizeSchedule,slots,packageInput}=require("./domain");
 
-function mountV11(app,{pool,autenticar,verificarAdmin}){
+function mountV11(app,{pool,autenticar,verificarAdmin,push}){
     const route=fn=>async(req,res)=>{
         try{await fn(req,res);}
         catch(e){
@@ -69,6 +69,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin}){
     app.post("/api/agendamentos",autenticar,route(async(req,res)=>{
         const a=await tx(db=>createBooking(db,id(req.usuario.id),req.body||{}));
         res.status(201).json({mensagem:"Agendamento realizado com sucesso!",agendamento:a});
+        void push?.enqueue(a.id,"novo");
     }));
     async function cancel(db,req,mode){
         const aid=id(req.params.id),uid=id(req.usuario.id);
@@ -87,6 +88,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin}){
         app.patch(path,...middle,route(async(req,res)=>{
             const a=await tx(db=>cancel(db,req,mode));
             res.json({mensagem:"Agendamento cancelado com sucesso!",agendamento:a});
+            void push?.enqueue(a.id,"cancelamento");
         }));
     }
     app.get("/api/v11/gestao/me",autenticar,route(async(req,res)=>{
@@ -163,6 +165,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin}){
             return createBooking(db,user,b);
         });
         res.status(201).json({agendamento:created});
+        void push?.enqueue(created.id,"novo");
     }));
     app.get("/api/v11/admin/pacotes",autenticar,verificarAdmin,route(async(req,res)=>{
         const {rows}=await pool.query("SELECT * FROM public.pacotes ORDER BY nome,id");

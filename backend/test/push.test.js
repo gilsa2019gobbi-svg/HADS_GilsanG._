@@ -1,0 +1,46 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const {mountPush,validEndpoint,validSubscription,config,payload}=require("../v11/push");
+const wp=require("web-push");
+const key=crypto.createECDH("prime256v1");key.generateKeys();
+const env={BILHALVA_WEB_PUSH_PRIVATE_KEY:key.getPrivateKey().toString("base64url")};
+const subscription={endpoint:"https://fcm.googleapis.com/fcm/send/example",keys:{p256dh:key.getPublicKey().toString("base64url"),auth:crypto.randomBytes(16).toString("base64url")}};
+test("Web Push only sends to known HTTPS delivery providers and valid P-256 keys",()=>{
+ assert.ok(validSubscription(subscription));
+ for(const endpoint of ["https://127.0.0.1/a","https://fcm.googleapis.com.evil.test/a","http://fcm.googleapis.com/a","https://fcm.googleapis.com:444/a","https://user@fcm.googleapis.com/a"])assert.equal(validEndpoint(endpoint),false);
+ assert.equal(validSubscription({...subscription,keys:{...subscription.keys,p256dh:"bad"}}),false);
+});
+test("VAPID generates encrypted push request with no private key in client config",()=>{
+ const cfg=config(env);assert.ok(cfg);assert.equal(cfg.publicKey,key.getPublicKey().toString("base64url"));
+ assert.equal(config({}),null);
+ const req=wp.generateRequestDetails(subscription,JSON.stringify(payload("novo",new Date())),{vapidDetails:cfg,TTL:300});
+ assert.equal(req.endpoint,subscription.endpoint);assert.ok(req.body.length>0);assert.ok(req.headers.Authorization);assert.ok(!JSON.stringify(payload("novo",new Date())).includes(cfg.privateKey));
+});
+function setup(handler){
+ const routes={},queries=[],deliveries=[];
+ const app={};for(const method of ["get","post","put","delete"])app[method]=(p,...f)=>routes[method+" "+p]=f;
+ const pool={query:async(q,args)=>{queries.push({q,args});return handler(q,args);}};
+ const instance=mountPush(app,{pool,autenticar:()=>{},env,send:async(s,p)=>deliveries.push({s,p:JSON.parse(p)})});
+ return {routes,queries,deliveries,instance};
+}
+test("no delivery when the staff permission was revoked or no device matches",async()=>{
+ const x=setup(async q=>q.includes("RETURNING j.*")?{rows:[{id:1,dispositivo_id:1,usuario_id:5,agendamento_id:3,barbeiro_id:7,tipo:"novo",data_hora:new Date(Date.now()+60000),enviar_em:new Date(),tentativas:1}]}:{rows:[]});
+ await x.instance.tick();
+ assert.equal(x.deliveries.length,0);
+ assert.ok(x.queries.some(({q})=>q.includes("p.barbeiro_id=$2")&&q.includes("u.sessao_versao=d.sessao_versao")));
+ assert.ok(x.queries.some(({args})=>args?.[1]==="ignorado"));
+});
+test("authorized matching device receives generic reminder without client information",async()=>{
+ const time=new Date(Date.now()+60000);
+ const job={id:1,dispositivo_id:1,usuario_id:5,agendamento_id:3,barbeiro_id:7,tipo:"lembrete",data_hora:time,enviar_em:new Date(),tentativas:1};
+ const x=setup(async q=>q.includes("RETURNING j.*")?{rows:[job]}:q.includes("SELECT d.endpoint")?{rows:[{endpoint:subscription.endpoint,p256dh:subscription.keys.p256dh,auth:subscription.keys.auth,status:"agendado",data_hora:time,barbeiro_id:7}]}:{rows:[]});
+ await x.instance.tick();assert.equal(x.deliveries.length,1);assert.equal(x.deliveries[0].p.title,"Próximo atendimento");assert.ok(x.queries.some(({args})=>args?.[1]==="enviado"));
+});
+test("worker notification opts into vibration and opens only the management page",async()=>{
+ const handlers={},shown=[],opened=[];
+ const src=fs.readFileSync(path.join(__dirname,"../../sw.js"),"utf8");
+ vm.runInNewContext(src,{self:{addEventListener:(n,f)=>handlers[n]=f,registration:{showNotification:async(t,o)=>shown.push({t,o})}},clients:{openWindow:async(u)=>opened.push(u)}});
+ let pending;handlers.push({data:{json:()=>({title:"Novo",url:"https://evil.test/"})},waitUntil:p=>pending=p});await pending;
+ assert.equal(shown[0].o.vibrate.join(","),"180,100,180");assert.equal(shown[0].o.data.url,"/gestao-v11.html");
+ handlers.notificationclick({notification:{close(){}},waitUntil:p=>pending=p});await pending;assert.equal(opened[0],"/gestao-v11.html");
+});

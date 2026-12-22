@@ -27,3 +27,20 @@ self.addEventListener("fetch", event => {
     }));
 });
 // ----- FIM - CACHE OFFLINE SEM DADOS PRIVADOS -----
+
+// ----- INICIO - AVISOS WEB PUSH -----
+self.addEventListener("push",event=>{
+    let data={};
+    try{data=event.data?.json()||{};}catch{}
+    const title=typeof data.title==="string"?data.title.slice(0,100):"Barbearia Bilhalva";
+    const body=typeof data.body==="string"?data.body.slice(0,200):"Abra a agenda para conferir.";
+    event.waitUntil(self.registration.showNotification(title,{
+        body,icon:"/assets/img/pwa/icon-192.png",badge:"/assets/img/pwa/icon-192.png",
+        vibrate:[180,100,180],data:{url:"/gestao-v11.html"}
+    }));
+});
+self.addEventListener("notificationclick",event=>{
+    event.notification.close();
+    event.waitUntil(clients.openWindow("/gestao-v11.html"));
+});
+// ----- FIM - AVISOS WEB PUSH -----

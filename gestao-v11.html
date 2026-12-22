@@ -15,6 +15,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/pwa/icon-180.png">
     <link rel="stylesheet" href="/assets/css/pwa.css">
     <script src="/assets/js/pwa.js" defer></script>
+    <script src="/assets/js/push-settings.js" defer></script>
     <!-- ----- FIM - PWA BILHALVA ----- -->
 </head>
 <body class="v11-standalone">
@@ -30,6 +31,21 @@
 </nav>
 <section id="agenda" class="panel">
 <h1>Agenda do dia</h1>
+<div class="border rounded p-3 mt-3 mb-3" data-push-settings hidden>
+<h2 class="h5">Notificações no celular</h2>
+<p class="small text-muted">Receba avisos da sua agenda mesmo com o aplicativo fechado, em dispositivos compatíveis. O som e a vibração dependem do celular.</p>
+<div class="d-flex flex-column gap-2">
+<label><input type="checkbox" data-push-pref="novos" checked> Novos agendamentos</label>
+<label><input type="checkbox" data-push-pref="cancelamentos" checked> Cancelamentos</label>
+<label><input type="checkbox" data-push-pref="lembretes" checked> Lembretes 30 minutos antes</label>
+</div>
+<div class="d-flex flex-wrap gap-2 mt-3">
+<button type="button" class="btn btn-main" data-push-enable>Ativar avisos neste dispositivo</button>
+<button type="button" class="btn btn-outline-secondary" data-push-test disabled>Enviar teste</button>
+<button type="button" class="btn btn-outline-secondary" data-push-disable disabled>Desativar</button>
+</div>
+<p class="small mt-2 mb-0" data-push-status role="status" aria-live="polite"></p>
+</div>
 <label for="data-agenda">Data</label><input id="data-agenda" type="date" class="form-control mb-3">
 <button id="atualizar-agenda" type="button" class="btn btn-outline-secondary mb-3">Atualizar agenda</button>
 <div id="lista-agenda"></div>
