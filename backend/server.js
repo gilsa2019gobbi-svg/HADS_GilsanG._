@@ -241,7 +241,8 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET ausente ou muito curta no .env");
 }
 
-const COOKIE_NAME = "msbarbearias_token";
+const {createSessions, COOKIE_NAME, staffSql} = require("./persistent-sessions");
+const sessions = createSessions({pool, jwt, secret: JWT_SECRET});
 
 function obterCookies(req) {
     const cookies = {};
@@ -263,66 +264,7 @@ function obterCookies(req) {
 // ----- INICIO - VALIDAR SESSAO -----
 
 async function autenticar(req, res, next) {
-
-    const token = obterCookies(req)[COOKIE_NAME];
-
-    if (!token) {
-        return res.status(401).json({
-            mensagem: "Usuário não autenticado."
-        });
-    }
-
-    let usuarioToken;
-
-    try {
-        usuarioToken = jwt.verify(token, JWT_SECRET, {
-            algorithms: ["HS256"]
-        });
-    } catch (erro) {
-        return res.status(401).json({
-            mensagem: "Sessão inválida ou expirada."
-        });
-    }
-
-    if (
-        !usuarioToken.id ||
-        !Number.isInteger(usuarioToken.sessao_versao)
-    ) {
-        return res.status(401).json({
-            mensagem: "Sessão desatualizada. Entre novamente."
-        });
-    }
-
-    try {
-
-        const resultado = await pool.query(
-            `SELECT sessao_versao
-             FROM public.usuarios
-             WHERE id = $1`,
-            [usuarioToken.id]
-        );
-
-        if (
-            resultado.rows.length === 0 ||
-            resultado.rows[0].sessao_versao !== usuarioToken.sessao_versao
-        ) {
-            return res.status(401).json({
-                mensagem: "Sessão encerrada. Entre novamente."
-            });
-        }
-
-        req.usuario = usuarioToken;
-
-        return next();
-
-    } catch (erro) {
-
-        console.error("Erro ao validar sessão:", erro.message);
-
-        return res.status(503).json({
-            mensagem: "Erro ao verificar sessão."
-        });
-    }
+    return sessions.authenticate(req, res, next, obterCookies(req)[COOKIE_NAME]);
 }
 
 // ----- FIM - VALIDAR SESSAO -----
@@ -530,9 +472,10 @@ app.post("/api/login", createLoginLimiter(), async (req, res) => {
         }
 
         const resultado = await pool.query(
-            `SELECT id, nome, email, senha_hash, perfil, sessao_versao
- FROM public.usuarios
- WHERE email = $1`,
+            `SELECT u.id, u.nome, u.email, u.senha_hash, u.perfil, u.sessao_versao,
+        u.bloqueado, ${staffSql} AS equipe
+ FROM public.usuarios u
+ WHERE u.email = $1`,
             [email.trim().toLowerCase()]
 
 
@@ -541,7 +484,7 @@ app.post("/api/login", createLoginLimiter(), async (req, res) => {
         const usuario = resultado.rows[0];
 
         if (
-            !usuario ||
+            !usuario || usuario.bloqueado ||
             !(await bcrypt.compare(senha, usuario.senha_hash))
         ) {
             return res.status(401).json({
@@ -549,26 +492,9 @@ app.post("/api/login", createLoginLimiter(), async (req, res) => {
             });
         }
 
-       const token = jwt.sign(
-    {
-        id: usuario.id,
-        email: usuario.email,
-        sessao_versao: usuario.sessao_versao
-    },
-            JWT_SECRET,
-            {
-                algorithm: "HS256",
-                expiresIn: "2h"
-            }
-        );
-
-        res.cookie(COOKIE_NAME, token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 2 * 60 * 60 * 1000,
-            path: "/"
-        });
+        if (!(await sessions.login(res, usuario))) {
+            return res.status(401).json({mensagem: "Sessão inválida. Entre novamente."});
+        }
 
         return res.status(200).json({
             mensagem: "Login realizado com sucesso!",
@@ -1035,17 +961,8 @@ app.get("/api/me", autenticar, async (req, res) => {
 
 // ----- INICIO - LOGOUT -----
 
-app.post("/api/logout", (req, res) => {
-    res.clearCookie(COOKIE_NAME, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/"
-    });
-
-    return res.json({
-        mensagem: "Logout realizado com sucesso!"
-    });
+app.post("/api/logout", async (req, res) => {
+    return sessions.logout(req, res, obterCookies(req)[COOKIE_NAME]);
 });
 
 // ----- FIM - LOGOUT -----
