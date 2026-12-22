@@ -139,6 +139,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/pwa/icon-180.png">
     <link rel="stylesheet" href="/assets/css/pwa.css">
     <script src="/assets/js/pwa.js" defer></script>
+    <script src="/assets/js/push-settings.js?v=cliente-1" defer></script>
     <!-- ----- FIM - PWA BILHALVA ----- -->
 </head>
 
@@ -199,6 +200,21 @@
                     <!-- ----- FIM - BOTAO NOVO AGENDAMENTO ----- -->
 
 
+                    <div class="card-agendamento" data-push-settings data-push-scope="cliente" hidden>
+<h2 class="h5 fw-bold">Notificações no celular</h2>
+<p class="small text-muted">Receba avisos dos seus horários, mesmo com o aplicativo fechado, em dispositivos compatíveis. Você pode desativá-los quando quiser.</p>
+<div class="d-flex flex-column gap-2 mb-3">
+<label><input type="checkbox" data-push-pref="novos" checked> Confirmações de agendamento</label>
+<label><input type="checkbox" data-push-pref="cancelamentos" checked> Cancelamentos</label>
+<label><input type="checkbox" data-push-pref="lembretes" checked> Lembretes 30 minutos antes</label>
+</div>
+<div class="d-flex flex-wrap gap-2">
+<button type="button" class="btn btn-novo-agendamento" data-push-enable>Ativar avisos neste dispositivo</button>
+<button type="button" class="btn btn-outline-secondary" data-push-test disabled>Enviar teste</button>
+<button type="button" class="btn btn-outline-secondary" data-push-disable disabled>Desativar</button>
+</div>
+<p class="small mt-2 mb-0" data-push-status role="status" aria-live="polite"></p>
+</div>
                     <details class="border rounded p-3 mb-4" id="meus-pacotes">
                         <summary class="fw-bold">Meus pacotes de cortes</summary>
                         <div id="saldo-pacotes" aria-live="polite" class="mt-3"></div>

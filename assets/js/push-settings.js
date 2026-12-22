@@ -2,15 +2,16 @@
 document.addEventListener("DOMContentLoaded",async()=>{
  const panel=document.querySelector("[data-push-settings]");if(!panel)return;
  const get=s=>panel.querySelector(s);
+ const prefix="/api/v11/push/"+(panel.dataset.pushScope==="cliente"?"cliente/":"");
  const on=get("[data-push-enable]"),off=get("[data-push-disable]"),test=get("[data-push-test]"),status=get("[data-push-status]");
  const prefs=[...panel.querySelectorAll("[data-push-pref]")];
  const say=message=>{status.textContent=message;};
  const api=async(path,method="GET",body)=>{
-  const r=await fetch("/api/v11/push/"+path,{method,credentials:"same-origin",cache:"no-store",...(body===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
+  const r=await fetch(prefix+path,{method,credentials:"same-origin",cache:"no-store",...(body===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
   const d=await r.json();if(!r.ok)throw Error(d.mensagem||"Não foi possível concluir.");return d;
  };
  let cfg,sub,reg,active=false,busy=false;
- const buttons=()=>{on.disabled=busy||!cfg?.enabled;off.disabled=busy||!sub;test.disabled=busy||!active;on.textContent=active?"Salvar preferências":"Ativar avisos neste dispositivo";};
+ const buttons=()=>{on.disabled=busy||!cfg?.enabled;off.disabled=busy||!active;test.disabled=busy||!active;on.textContent=active?"Salvar preferências":"Ativar avisos neste dispositivo";};
  function keys(s){return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),x=>x.charCodeAt(0));}
  async function update(){
   sub=await reg.pushManager.getSubscription();active=false;
@@ -40,7 +41,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   await update();say("Avisos ativados e preferências salvas.");
  }));
  off.addEventListener("click",()=>run(async()=>{
-  if(!sub)return;await api("subscription","DELETE",{endpoint:sub.endpoint});await sub.unsubscribe();sub=null;active=false;say("Avisos desativados neste dispositivo.");
+  if(!sub||!active)return;const result=await api("subscription","DELETE",{endpoint:sub.endpoint});if(!result.keepSubscription){await sub.unsubscribe();sub=null;}active=false;say("Avisos desativados neste dispositivo.");
  }));
  test.addEventListener("click",()=>run(async()=>{
   if(!sub||!active)return;const d=await api("test","POST",{endpoint:sub.endpoint});say(d.mensagem);

@@ -32,14 +32,18 @@ function config(env=process.env){
   return {publicKey:key.getPublicKey().toString("base64url"),privateKey:raw,subject:"https://hads-gilsang.onrender.com/"};
  }catch{return null;}
 }
-function payload(kind,date){
+function payload(kind,date,scope="equipe"){
  const title={novo:"Novo agendamento",cancelamento:"Agendamento cancelado",lembrete:"Próximo atendimento",teste:"Notificações ativadas"}[kind];
  const time=date?new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(date)):"";
+ if(scope==="cliente"){
+  const clienteTitle={novo:"Agendamento confirmado",cancelamento:"Seu agendamento foi cancelado",lembrete:"Seu atendimento está chegando",teste:"Notificações ativadas"}[kind];
+  return {title:clienteTitle,body:time?time+" • Consulte seus agendamentos.":"Seu dispositivo pode receber avisos da Bilhalva.",url:"/meus-agendamentos.html"};
+ }
  return {title,body:time?time+" • Abra a agenda para conferir.":"Seu dispositivo pode receber avisos da Bilhalva.",url:"/gestao-v11.html"};
 }
 function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotification}){
  const cfg=config(env);
- const enabled=async()=>{if(!cfg)return false;try{await pool.query("SELECT 1 FROM public.push_dispositivos LIMIT 0");return true;}catch{return false;}};
+ const enabled=async()=>{if(!cfg)return false;try{await pool.query("SELECT cliente_novos,cliente_cancelamentos,cliente_lembretes FROM public.push_dispositivos LIMIT 0");return true;}catch{return false;}};
  const staff=async(req,res,next)=>{
   try{
    const {rows:[u]}=await pool.query(`SELECT u.id,u.sessao_versao FROM public.usuarios u
@@ -51,49 +55,72 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
   }catch(e){res.status(503).json({mensagem:"Notificações indisponíveis."});}
  };
  const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){console.error("Web Push:",e.code||e.name);res.status(503).json({mensagem:"Não foi possível concluir. Tente novamente."});}};
- const guard=[autenticar,staff];
+ const customer=async(req,res,next)=>{
+  try{
+   const {rows:[u]}=await pool.query("SELECT id,sessao_versao FROM public.usuarios WHERE id=$1",[req.usuario.id]);
+   if(!u)return res.status(401).json({mensagem:"Entre na sua conta."});
+   req.pushUser=u;next();
+  }catch(e){res.status(503).json({mensagem:"Notificações indisponíveis."});}
+ };
  const deliver=(d,body)=>send({endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth}},JSON.stringify(body),{vapidDetails:cfg,TTL:300,urgency:"high",timeout:8000});
- app.get(PREFIX+"/config",...guard,wrap(async(req,res)=>res.json({enabled:await enabled(),publicKey:cfg?.publicKey||null})));
- app.post(PREFIX+"/state",...guard,wrap(async(req,res)=>{
-  const endpoint=req.body?.endpoint;
-  if(!validEndpoint(endpoint))return res.status(400).json({mensagem:"Dispositivo inválido."});
-  const {rows:[d]}=await pool.query("SELECT novos,cancelamentos,lembretes FROM public.push_dispositivos WHERE endpoint=$1 AND usuario_id=$2 AND sessao_versao=$3",[endpoint,req.pushUser.id,req.pushUser.sessao_versao]);
-  res.json({active:!!d,preferences:d||null});
- }));
- app.put(PREFIX+"/subscription",...guard,wrap(async(req,res)=>{
-  const {subscription:s,preferences:p}=req.body||{};
-  if(!cfg)return res.status(503).json({mensagem:"Envio ainda indisponível."});
-  if(!validSubscription(s)||!p||Object.keys(kinds).some(k=>typeof p[kinds[k]]!=="boolean")||!Object.values(kinds).some(k=>p[k]))return res.status(400).json({mensagem:"Selecione ao menos um aviso e autorize o dispositivo."});
-  // Do not allow a different account to claim another account's subscription.
-  const {rowCount}=await pool.query(`INSERT INTO public.push_dispositivos(usuario_id,sessao_versao,endpoint,p256dh,auth,novos,cancelamentos,lembretes)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-   ON CONFLICT(endpoint) DO UPDATE SET sessao_versao=excluded.sessao_versao,p256dh=excluded.p256dh,auth=excluded.auth,novos=excluded.novos,cancelamentos=excluded.cancelamentos,lembretes=excluded.lembretes
-   WHERE push_dispositivos.usuario_id=excluded.usuario_id`,[req.pushUser.id,req.pushUser.sessao_versao,s.endpoint,s.keys.p256dh,s.keys.auth,p.novos,p.cancelamentos,p.lembretes]);
-  if(!rowCount)return res.status(409).json({mensagem:"Este dispositivo está vinculado a outra conta. Desative os avisos naquela conta primeiro."});
-  if(p.lembretes)await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
-   SELECT d.id,d.usuario_id,a.id,'lembrete',a.data_hora,a.barbeiro_id,a.data_hora-interval '30 minutes'
-   FROM public.push_dispositivos d ${JOINS} CROSS JOIN public.agendamentos a
-   WHERE d.endpoint=$1 AND d.usuario_id=$2 AND (u.perfil='admin' OR (p.ativo AND b.ativo AND p.barbeiro_id=a.barbeiro_id))
-    AND a.status='agendado' AND a.data_hora>now()+interval '30 minutes' AND a.data_hora<now()+interval '30 days'
-   ON CONFLICT DO NOTHING`,[s.endpoint,req.pushUser.id]);
-  res.json({mensagem:"Avisos salvos neste dispositivo."});
- }));
- app.delete(PREFIX+"/subscription",...guard,wrap(async(req,res)=>{
-  if(!validEndpoint(req.body?.endpoint))return res.status(400).json({mensagem:"Dispositivo inválido."});
-  await pool.query("DELETE FROM public.push_dispositivos WHERE endpoint=$1 AND usuario_id=$2",[req.body.endpoint,req.pushUser.id]);res.json({mensagem:"Avisos desativados neste dispositivo."});
- }));
- app.post(PREFIX+"/test",...guard,wrap(async(req,res)=>{
-  if(!cfg||!validEndpoint(req.body?.endpoint))return res.status(400).json({mensagem:"Ative os avisos primeiro."});
-  const {rows:[d]}=await pool.query(`UPDATE public.push_dispositivos SET teste_em=now()
-   WHERE endpoint=$1 AND usuario_id=$2 AND sessao_versao=$3 AND (teste_em IS NULL OR teste_em<now()-interval '1 minute') RETURNING *`,[req.body.endpoint,req.pushUser.id,req.pushUser.sessao_versao]);
-  if(!d)return res.status(429).json({mensagem:"Ative os avisos ou aguarde um minuto."});
-  try{await deliver(d,payload("teste"));res.json({mensagem:"Notificação de teste enviada ao serviço de entrega."});}
-  catch(e){if([404,410].includes(e.statusCode))await pool.query("DELETE FROM public.push_dispositivos WHERE id=$1",[d.id]);res.status(502).json({mensagem:"Não foi possível enviar o teste. Reative as notificações."});}
- }));
+ for(const scope of ["equipe","cliente"]){
+  const client=scope==="cliente";
+  const prefix=PREFIX+(client?"/cliente":"");
+  const guard=[autenticar,client?customer:staff];
+  const columns=Object.values(kinds).map(k=>client?"cliente_"+k:k);
+  const others=Object.values(kinds).map(k=>client?k:"cliente_"+k);
+  const fields=columns.map((c,i)=>c+" AS "+Object.values(kinds)[i]).join(",");
+  const active=columns.join(" OR "),otherActive=others.join(" OR ");
+  app.get(prefix+"/config",...guard,wrap(async(req,res)=>res.json({enabled:await enabled(),publicKey:cfg?.publicKey||null})));
+  app.post(prefix+"/state",...guard,wrap(async(req,res)=>{
+   const endpoint=req.body?.endpoint;
+   if(!validEndpoint(endpoint))return res.status(400).json({mensagem:"Dispositivo inválido."});
+   const {rows:[d]}=await pool.query(`SELECT ${fields},(${active}) AS active FROM public.push_dispositivos WHERE endpoint=$1 AND usuario_id=$2 AND sessao_versao=$3`,[endpoint,req.pushUser.id,req.pushUser.sessao_versao]);
+   res.json({active:!!d?.active,preferences:d?.active?{novos:d.novos,cancelamentos:d.cancelamentos,lembretes:d.lembretes}:null});
+  }));
+  app.put(prefix+"/subscription",...guard,wrap(async(req,res)=>{
+   const {subscription:s,preferences:p}=req.body||{};
+   if(!cfg)return res.status(503).json({mensagem:"Envio ainda indisponível."});
+   if(!validSubscription(s)||!p||Object.values(kinds).some(k=>typeof p[k]!=="boolean")||!Object.values(kinds).some(k=>p[k]))return res.status(400).json({mensagem:"Selecione ao menos um aviso e autorize o dispositivo."});
+   // One browser subscription belongs to one authenticated account; the two sets of consent are independent.
+   const {rowCount}=await pool.query(`INSERT INTO public.push_dispositivos(usuario_id,sessao_versao,endpoint,p256dh,auth,${columns.join(",")},${others.join(",")})
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,false,false)
+    ON CONFLICT(endpoint) DO UPDATE SET sessao_versao=excluded.sessao_versao,p256dh=excluded.p256dh,auth=excluded.auth,${columns.map(c=>c+"=excluded."+c).join(",")}
+    WHERE push_dispositivos.usuario_id=excluded.usuario_id`,[req.pushUser.id,req.pushUser.sessao_versao,s.endpoint,s.keys.p256dh,s.keys.auth,p.novos,p.cancelamentos,p.lembretes]);
+   if(!rowCount)return res.status(409).json({mensagem:"Este dispositivo está vinculado a outra conta. Desative os avisos naquela conta primeiro."});
+   if(p.lembretes){
+    const recipients=client?"a.usuario_id=d.usuario_id":"(u.perfil='admin' OR (p.ativo AND b.ativo AND p.barbeiro_id=a.barbeiro_id))";
+    await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
+     SELECT d.id,d.usuario_id,a.id,'lembrete',a.data_hora,a.barbeiro_id,a.data_hora-interval '30 minutes'
+     FROM public.push_dispositivos d ${JOINS} CROSS JOIN public.agendamentos a
+     WHERE d.endpoint=$1 AND d.usuario_id=$2 AND ${recipients} AND d.${columns[2]}
+      AND a.status='agendado' AND a.data_hora>now()+interval '30 minutes' ${client?"":"AND a.data_hora<now()+interval '30 days'"}
+     ON CONFLICT DO NOTHING`,[s.endpoint,req.pushUser.id]);
+   }
+   res.json({mensagem:"Avisos salvos neste dispositivo."});
+  }));
+  app.delete(prefix+"/subscription",...guard,wrap(async(req,res)=>{
+   if(!validEndpoint(req.body?.endpoint))return res.status(400).json({mensagem:"Dispositivo inválido."});
+   const {rows:[d]}=await pool.query(`UPDATE public.push_dispositivos SET ${columns.map(c=>c+"=false").join(",")}
+    WHERE endpoint=$1 AND usuario_id=$2 RETURNING id,(${otherActive}) AS keep`,[req.body.endpoint,req.pushUser.id]);
+   // If the other channel is still opted in, never unsubscribe the shared browser endpoint.
+   // If the endpoint was not owned by this account, also leave its browser inscription alone.
+   if(d&&!d.keep)await pool.query(`DELETE FROM public.push_dispositivos WHERE id=$1 AND NOT (novos OR cancelamentos OR lembretes OR cliente_novos OR cliente_cancelamentos OR cliente_lembretes)`,[d.id]);
+   res.json({mensagem:"Avisos desativados neste dispositivo.",keepSubscription:!d||d.keep});
+  }));
+  app.post(prefix+"/test",...guard,wrap(async(req,res)=>{
+   if(!cfg||!validEndpoint(req.body?.endpoint))return res.status(400).json({mensagem:"Ative os avisos primeiro."});
+   const {rows:[d]}=await pool.query(`UPDATE public.push_dispositivos SET teste_em=now()
+    WHERE endpoint=$1 AND usuario_id=$2 AND sessao_versao=$3 AND (${active}) AND (teste_em IS NULL OR teste_em<now()-interval '1 minute') RETURNING *`,[req.body.endpoint,req.pushUser.id,req.pushUser.sessao_versao]);
+   if(!d)return res.status(429).json({mensagem:"Ative os avisos ou aguarde um minuto."});
+   try{await deliver(d,payload("teste",null,scope));res.json({mensagem:"Notificação de teste enviada ao serviço de entrega."});}
+   catch(e){if([404,410].includes(e.statusCode))await pool.query("DELETE FROM public.push_dispositivos WHERE id=$1",[d.id]);res.status(502).json({mensagem:"Não foi possível enviar o teste. Reative as notificações."});}
+  }));
+ }
  async function enqueue(id,kind){
   if(!cfg||!["novo","cancelamento"].includes(kind))return;
   try{
-   const {rows:[a]}=await pool.query("SELECT id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1",[id]);
+   const {rows:[a]}=await pool.query("SELECT id,usuario_id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1",[id]);
    if(!a|| (kind==="novo"?a.status!=="agendado":a.status!=="cancelado"))return;
    if(kind==="cancelamento")await pool.query("UPDATE public.push_fila SET estado='ignorado' WHERE agendamento_id=$1 AND estado='pendente' AND tipo IN ('novo','lembrete')",[id]);
    for(const type of kind==="novo"?["novo","lembrete"]:["cancelamento"]){
@@ -101,7 +128,7 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
     if(type==="lembrete"&&at<=new Date())continue;
     await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
      SELECT d.id,d.usuario_id,$1,$3,$4,$2,$5 FROM public.push_dispositivos d ${JOINS}
-     WHERE ${ROLE} AND d.${kinds[type]} ON CONFLICT DO NOTHING`,[id,a.barbeiro_id,type,a.data_hora,at]);
+     WHERE ((${ROLE} AND d.${kinds[type]}) OR (d.usuario_id=$6 AND d.cliente_${kinds[type]})) ON CONFLICT DO NOTHING`,[id,a.barbeiro_id,type,a.data_hora,at,a.usuario_id]);
    }
    void tick();
   }catch(e){console.error("Fila Web Push:",e.code||e.name);}
@@ -117,13 +144,14 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
    await Promise.allSettled(jobs.map(async j=>{
     const settle=(state,retry=false)=>pool.query(`UPDATE public.push_fila SET estado=$2,processamento_em=NULL,enviar_em=CASE WHEN $3 THEN now()+interval '30 seconds' ELSE enviar_em END WHERE id=$1 AND estado='processando'`,[j.id,state,retry]);
     try{
-     const {rows:[d]}=await pool.query(`SELECT d.endpoint,d.p256dh,d.auth,a.status,a.data_hora,a.barbeiro_id
+     const {rows:[d]}=await pool.query(`SELECT d.endpoint,d.p256dh,d.auth,a.status,a.data_hora,a.barbeiro_id,
+      CASE WHEN a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]} THEN 'cliente' ELSE 'equipe' END AS canal
       FROM public.push_dispositivos d ${JOINS} JOIN public.agendamentos a ON a.id=$3
-      WHERE d.id=$1 AND ${ROLE} AND d.usuario_id=$4 AND d.${kinds[j.tipo]}`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id]);
+      WHERE d.id=$1 AND d.usuario_id=$4 AND ((${ROLE} AND d.${kinds[j.tipo]}) OR (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}))`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id]);
      if(!d||!validEndpoint(d.endpoint)||String(d.barbeiro_id)!==String(j.barbeiro_id)||+new Date(d.data_hora)!==+new Date(j.data_hora)||
       (j.tipo==="cancelamento"?d.status!=="cancelado":d.status!=="agendado"||+new Date(d.data_hora)<=Date.now())||
       Date.now()-new Date(j.enviar_em)>10*60000){await settle("ignorado");return;}
-     await deliver(d,payload(j.tipo,j.data_hora));await settle("enviado");
+     await deliver(d,payload(j.tipo,j.data_hora,d.canal));await settle("enviado");
     }catch(e){
      if([404,410].includes(e.statusCode)){await pool.query("DELETE FROM public.push_dispositivos WHERE id=$1",[j.dispositivo_id]);return;}
      const retry=j.tentativas<3&&(!e.statusCode||e.statusCode===429||e.statusCode>=500);
