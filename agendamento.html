@@ -24,138 +24,120 @@
     <link rel="stylesheet" href="/assets/css/pwa.css">
     <script src="/assets/js/pwa.js" defer></script>
     <!-- ----- FIM - PWA BILHALVA ----- -->
+
+    <style>
+        /* ----- INICIO - VISUAL DE AGENDAMENTO BILHALVA ----- */
+        body.bilhalva-booking { margin: 0; min-height: 100vh; background: #f8f7f3; color: #191919; line-height: 1.4; }
+        .booking-header { background: #0c0c0c; border-bottom: 1px solid #242424; }
+        .booking-header-inner { max-width: 1100px; margin: auto; min-height: 60px; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .booking-brand { color: #fff; font-weight: 700 !important; font-size: clamp(18px, 5vw, 25px); line-height: 1.15; white-space: nowrap; letter-spacing: -.025em; }
+        .booking-brand:hover { color: #fff; }
+        .booking-brand span { color: #f8d313; }
+        .booking-home { display: inline-flex; align-items: center; gap: 5px; color: #fff; min-height: 44px; line-height: 1.15; padding: 4px 0 4px 5px; font-size: 15px; white-space: nowrap; }
+        .booking-home:hover { color: #f8d313; }
+        .booking-home svg { flex: none; width: 19px; height: 19px; }
+        .booking-main { width: min(100%, 570px); margin: 0 auto; padding: 24px 16px 20px; }
+        .booking-intro { margin: 0 0 20px; }
+        .booking-intro h1 { font-size: clamp(26px, 6.7vw, 36px); letter-spacing: -.035em; line-height: 1.14; margin: 0 0 7px; }
+        .booking-intro p { font-size: 15px; line-height: 1.4; color: #555; margin: 0; }
+        .booking-intro::after { content: ""; display: block; margin-top: 12px; width: 44px; height: 4px; border-radius: 999px; background: #f8d313; }
+        .booking-card { background: #fff; border: 1px solid #dedcd5; border-radius: 17px; padding: 20px; box-shadow: 0 8px 24px rgba(29,23,0,.06); }
+        #form-agendamento { display: grid; gap: 14px; margin: 0; }
+        .booking-field { min-width: 0; }
+        .booking-field .form-label { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; font-size: 16px; font-weight: 700; line-height: 1.2; color: #171717; }
+        .booking-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; background: #fff7d2; color: #191919; }
+        .booking-icon svg { width: 18px; height: 18px; }
+        .booking-card .form-select, .booking-card .form-control { display: block; width: 100%; min-width: 0; min-height: 46px; border: 1px solid #d5d5d5; border-radius: 10px; padding: 10px 13px; color: #191919; font-size: 16px; line-height: 1.3; background-color: #fff; box-shadow: none; }
+        .booking-card .form-select { padding-right: 34px; text-overflow: ellipsis; }
+        .booking-card input[type="date"] { appearance: auto; }
+        .booking-card .form-select:focus, .booking-card .form-control:focus { border-color: #947800; box-shadow: 0 0 0 3px rgba(248,211,19,.24); }
+        .booking-card .alert { margin: 0; border-radius: 10px; font-size: 15px; padding: 10px 12px; }
+        .booking-confirm { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 48px; margin-top: 4px; padding: 12px 10px; border-radius: 11px; font-size: 16px; font-weight: 700; line-height: 1.3; color: #080808; background: #f8d313; border: 1px solid #f8d313; }
+        .booking-confirm svg { flex: none; width: 20px; height: 20px; }
+        .booking-confirm:hover:not(:disabled), .booking-confirm:active:not(:disabled) { color: #080808; background: #e7c000; border-color: #e7c000; }
+        .booking-confirm:disabled { opacity: 1; color: #625719; background: #f5e4a0; border-color: #f5e4a0; }
+        .booking-home:focus-visible, .booking-brand:focus-visible, .booking-confirm:focus-visible { outline: 3px solid #a58200; outline-offset: 3px; }
+        .booking-main .bilhalva-install-area { justify-content: center; padding: 14px 0 0; }
+        @media (min-width: 768px) {
+            .booking-main { padding-top: 36px; padding-bottom: 36px; }
+            .booking-card { padding: 26px; }
+            #form-agendamento { gap: 16px; }
+        }
+        @media (max-width: 480px) {
+            .booking-header-inner { min-height: 56px; padding: 6px 16px; }
+            .booking-main { padding: 20px 14px 14px; }
+            .booking-intro { margin-bottom: 15px; }
+            .booking-card { padding: 15px; border-radius: 15px; }
+            #form-agendamento { gap: 12px; }
+            .booking-field .form-label { margin-bottom: 5px; }
+            .booking-confirm { margin-top: 2px; }
+        }
+        @media (max-width: 480px) and (max-height: 620px) {
+            .booking-main { padding-top: 14px; }
+            .booking-intro { margin-bottom: 12px; }
+            .booking-intro::after { margin-top: 8px; }
+            .booking-card { padding: 12px; }
+            #form-agendamento { gap: 9px; }
+            .booking-icon { width: 24px; height: 24px; flex-basis: 24px; }
+            .booking-card .form-select, .booking-card .form-control { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+            .booking-confirm { min-height: 46px; padding: 9px 8px; }
+        }
+        /* ----- FIM - VISUAL DE AGENDAMENTO BILHALVA ----- */
+    </style>
 </head>
 
-<body>
-
+<body class="bilhalva-booking">
     <!-- INICIO - CABECALHO -->
-    <header class="bg-white border-bottom py-3">
-        <div class="container d-flex justify-content-between align-items-center">
-            <a href="./index.html" class="text-decoration-none">
-                <h3 class="m-0">
-                    Barbearia <span style="color: #f8d313;">Bilhalva</span>
-                </h3>
-            </a>
-
-            <a href="./index.html" class="btn btn-outline-dark">
-                Voltar ao início
-            </a>
+    <header class="booking-header">
+        <div class="booking-header-inner">
+            <a href="./index.html" class="booking-brand">Barbearia <span>Bilhalva</span></a>
+            <a href="./index.html" class="booking-home" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Início</a>
         </div>
     </header>
-<div class="bilhalva-install-area"><button type="button" class="bilhalva-install " data-bilhalva-install>Instalar aplicativo</button></div>
     <!-- FIM - CABECALHO -->
 
-
     <!-- INICIO - PAGINA DE AGENDAMENTO -->
-    <main class="container py-5">
-
-        <div class="text-center mb-5">
+    <main class="booking-main">
+        <div class="booking-intro">
             <h1>Agende seu horário</h1>
-            <p class="text-muted">
-                Escolha o serviço, o barbeiro e o melhor horário para você.
-            </p>
+            <p>Escolha o serviço, profissional, data e horário.</p>
         </div>
-
-        <div class="row justify-content-center">
-            <div class="col-lg-7">
-
-                <div class="card shadow-sm">
-                    <div class="card-body p-4">
-
-                        <!-- INICIO - FORMULARIO -->
-                        <form id="form-agendamento">
-
-                            <!-- INICIO - SERVICO -->
-                            <div class="mb-3">
-                                <label for="servico" class="form-label">
-                                    Serviço
-                                </label>
-
-                                <select id="servico" class="form-select" required>
-                                    <option value="">Carregando serviços...</option>
-                                </select>
-                            </div>
-                            <!-- FIM - SERVICO -->
-
-
-                            <!-- INICIO - BARBEIRO -->
-                            <div class="mb-3">
-                                <label for="barbeiro" class="form-label">
-                                    Barbeiro
-                                </label>
-
-                                <select id="barbeiro" class="form-select" required>
-                                    <option value="">Carregando barbeiros...</option>
-                                </select>
-                            </div>
-                            <!-- FIM - BARBEIRO -->
-
-
-                            <!-- INICIO - DATA -->
-                            <div class="mb-3">
-                                <label for="data" class="form-label">
-                                    Data
-                                </label>
-
-                                <input
-                                    type="date"
-                                    id="data"
-                                    class="form-control"
-                                    required
-                                >
-                            </div>
-                            <!-- FIM - DATA -->
-
-
-                            <!-- INICIO - HORARIO -->
-                            <div class="mb-3">
-                                <label for="horario" class="form-label">
-                                    Horário
-                                </label>
-
-                                <select id="horario" class="form-select" required>
-                                    <option value="">Escolha serviço, barbeiro e data</option>
-                                </select>
-                            </div>
-                            <!-- FIM - HORARIO -->
-
-
-                            <!-- INICIO - MENSAGEM -->
-                            <div
-                                id="mensagem-agendamento"
-                                class="alert d-none"
-                                role="alert"
-                            ></div>
-                            <!-- FIM - MENSAGEM -->
-
-
-                            <!-- INICIO - BOTAO CONFIRMAR -->
-                            <button
-                                type="submit"
-                                id="btn-confirmar"
-                                class="btn btn-brand w-100"
-                                disabled
-                            >
-                                Confirmar Agendamento
-                            </button>
-                            <!-- FIM - BOTAO CONFIRMAR -->
-
-                        </form>
-                        <!-- FIM - FORMULARIO -->
-
-                    </div>
+        <div class="booking-card">
+            <form id="form-agendamento">
+                <div class="booking-field">
+                    <label for="servico" class="form-label"><span class="booking-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.2 8.2 12 12M8.2 15.8 20.2 3.8M14 14l-2-2"/></svg></span> Serviço</label>
+                    <select id="servico" class="form-select" required>
+                        <option value="">Carregando serviços...</option>
+                    </select>
                 </div>
-
-            </div>
+                <div class="booking-field">
+                    <label for="barbeiro" class="form-label"><span class="booking-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.3"/><path d="M4.5 20v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2z"/></svg></span> Barbeiro</label>
+                    <select id="barbeiro" class="form-select" required>
+                        <option value="">Carregando barbeiros...</option>
+                    </select>
+                </div>
+                <div class="booking-field">
+                    <label for="data" class="form-label"><span class="booking-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M7.5 3v4M16.5 3v4M4 10h16"/></svg></span> Data</label>
+                    <input type="date" id="data" class="form-control" required>
+                </div>
+                <div class="booking-field">
+                    <label for="horario" class="form-label"><span class="booking-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span> Horário</label>
+                    <select id="horario" class="form-select" required>
+                        <option value="">Escolha serviço, barbeiro e data</option>
+                    </select>
+                </div>
+                <div id="mensagem-agendamento" class="alert d-none" role="alert"></div>
+                <button type="submit" id="btn-confirmar" class="btn btn-brand booking-confirm w-100" disabled>
+                    <span>Confirmar agendamento</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </button>
+            </form>
         </div>
-
+        <div class="bilhalva-install-area"><button type="button" class="bilhalva-install" data-bilhalva-install>Instalar aplicativo</button></div>
     </main>
     <!-- FIM - PAGINA DE AGENDAMENTO -->
-
 
     <!-- INICIO - JAVASCRIPT -->
     <script src="./assets/js/agendamento.js?v=agendar-1"></script>
     <!-- FIM - JAVASCRIPT -->
-
 </body>
 </html>
