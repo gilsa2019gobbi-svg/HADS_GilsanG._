@@ -83,6 +83,54 @@
             .booking-confirm { min-height: 46px; padding: 9px 8px; }
         }
         /* ----- FIM - VISUAL DE AGENDAMENTO BILHALVA ----- */
+    
+        /* ----- INICIO - SELETORES PERSONALIZADOS BILHALVA ----- */
+        .booking-card select[hidden], .booking-picker-trigger[hidden] { display: none !important; }
+        .booking-picker-trigger { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background-image: none; cursor: pointer; }
+        .booking-card .booking-picker-trigger { padding-right: 13px; }
+        .booking-picker-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .booking-picker-trigger::after { content: ""; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 3px 0 0; flex: 0 0 9px; }
+        .booking-picker-trigger:disabled { color: #686868; cursor: default; background: #f7f7f7; }
+        .booking-picker-trigger:focus-visible { outline: 2px solid #947800; outline-offset: 2px; }
+        .booking-picker {
+            position: fixed; margin: auto; width: min(440px, calc(100% - 24px)); max-width: none; max-height: min(82vh, 650px); max-height: min(82dvh, 650px);
+            padding: 0; border: 1px solid #363636; border-radius: 20px; background: #101010; color: #fff;
+            box-shadow: 0 22px 70px rgba(0,0,0,.45); overflow: hidden;
+        }
+        .booking-picker[open] { display: flex; flex-direction: column; }
+        .booking-picker::backdrop { background: rgba(0,0,0,.60); }
+        .booking-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; padding: 17px 16px 12px; }
+        .booking-picker-head h2 { color: #f8d313 !important; font-size: 21px; line-height: 1.2; margin: 0; }
+        .booking-picker-close { display: grid; place-items: center; border: 1px solid #484848; border-radius: 50%; background: #202020; color: #fff; width: 44px; height: 44px; font-size: 27px; line-height: 1; flex: 0 0 44px; padding: 0 0 2px; cursor: pointer; }
+        .booking-picker-list { display: grid; gap: 8px; align-content: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 2px 16px 18px; }
+        .booking-picker-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; text-align: left; border: 1px solid #393939; border-radius: 12px; background: #1c1c1c; color: #fff; padding: 10px 12px; font: inherit; cursor: pointer; }
+        .booking-picker-option:hover { background: #262626; }
+        .booking-picker-option[aria-pressed="true"] { background: #24211a; border-color: #f8d313; }
+        .booking-picker-mark { display: grid; place-items: center; width: 20px; height: 20px; flex: 0 0 20px; border: 2px solid #979797; border-radius: 50%; }
+        .booking-picker-option[aria-pressed="true"] .booking-picker-mark { border-color: #f8d313; background: #f8d313; color: #101010; }
+        .booking-picker-option[aria-pressed="true"] .booking-picker-mark::after { content: ""; width: 8px; height: 5px; border: solid #101010; border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-1px); }
+        .booking-picker-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+        .booking-picker-name { color: #fff; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+        .booking-picker-detail { color: #bdbdbd; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+        .booking-picker-price { color: #f8d313; font-size: 15px; font-weight: 700; white-space: nowrap; flex: none; }
+        .booking-picker-option:focus-visible, .booking-picker-close:focus-visible { outline: 2px solid #f8d313; outline-offset: -3px; }
+        .booking-picker-empty { color: #ddd; font-size: 15px; margin: 6px 0 12px; }
+        .booking-picker-list[data-kind="horario"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+        .booking-picker-list[data-kind="horario"] .booking-picker-option { justify-content: center; text-align: center; gap: 6px; min-height: 48px; padding: 9px 6px; }
+        .booking-picker-list[data-kind="horario"] .booking-picker-mark { width: 14px; height: 14px; flex-basis: 14px; }
+        .booking-picker-list[data-kind="horario"] .booking-picker-name { font-size: 15px; white-space: nowrap; }
+        .booking-picker-list[data-kind="horario"] .booking-picker-empty { grid-column: 1 / -1; }
+        @media (max-width: 480px) {
+            .booking-picker { inset: auto 0 0; margin: 0 auto; width: 100%; max-height: 86vh; max-height: 86dvh; border-radius: 20px 20px 0 0; }
+            .booking-picker-list { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+        }
+        @media (max-width: 359px) {
+            .booking-picker-list { padding-inline: 12px; }
+            .booking-picker-option { gap: 8px; padding-inline: 9px; }
+            .booking-picker-price { font-size: 14px; }
+            .booking-picker-list[data-kind="horario"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        }
+        /* ----- FIM - SELETORES PERSONALIZADOS BILHALVA ----- */
     </style>
 </head>
 
@@ -136,8 +184,17 @@
     </main>
     <!-- FIM - PAGINA DE AGENDAMENTO -->
 
+    <dialog id="booking-picker" class="booking-picker" aria-labelledby="booking-picker-title">
+        <div class="booking-picker-head">
+            <h2 id="booking-picker-title">Escolha uma opção</h2>
+            <button type="button" id="booking-picker-close" class="booking-picker-close" aria-label="Fechar seleção">&times;</button>
+        </div>
+        <div id="booking-picker-list" class="booking-picker-list" role="group" aria-labelledby="booking-picker-title"></div>
+    </dialog>
+
     <!-- INICIO - JAVASCRIPT -->
-    <script src="./assets/js/agendamento.js?v=agendar-1"></script>
+    <script src="./assets/js/agendamento.js?v=seletor-1"></script>
+    <script src="./assets/js/booking-picker.js?v=1" defer></script>
     <!-- FIM - JAVASCRIPT -->
 </body>
 </html>

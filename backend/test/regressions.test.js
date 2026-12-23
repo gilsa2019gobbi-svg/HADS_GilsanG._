@@ -44,7 +44,7 @@ test("older booking response cannot overwrite the current selection", async () =
     const handlers = {};
     function element() {
         return {
-            value: "", options: [], disabled: false,
+            value: "", options: [], disabled: false, dataset: {},
             addEventListener(type, fn) { this[type] = fn; },
             appendChild(option) { this.options.push(option); },
             set innerHTML(_) { this.options = [{value:""}]; this.value = ""; }

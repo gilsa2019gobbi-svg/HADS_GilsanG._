@@ -82,6 +82,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             opcao.value = servico.id;
             opcao.textContent =
                 `${servico.nome} - ${formatarPreco(servico.preco)} (${servico.duracao_minutos} min)`;
+            opcao.dataset.nome = servico.nome;
+            opcao.dataset.preco = formatarPreco(servico.preco);
+            opcao.dataset.detalhe = `${servico.duracao_minutos} minutos`;
             selectServico.appendChild(opcao);
         });
 
@@ -92,6 +95,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             const opcao = document.createElement("option");
             opcao.value = barbeiro.id;
             opcao.textContent = barbeiro.nome;
+            opcao.dataset.nome = barbeiro.nome;
+            if (barbeiro.especialidade) opcao.dataset.detalhe = barbeiro.especialidade;
             selectBarbeiro.appendChild(opcao);
         });
 
@@ -124,7 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         controladorHorarios?.abort();
         controladorHorarios=null;
         carregandoHorarios=false;
-        selectHorario.innerHTML='<option value="">Selecione um horário</option>';
+        selectHorario.innerHTML='<option value="">Escolha serviço, barbeiro e data</option>';
         botao.disabled=true;
         if(!selectBarbeiro.value||!selectServico.value||!inputData.value)return;
         const controller=new AbortController();
