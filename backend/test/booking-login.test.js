@@ -35,8 +35,8 @@ test("booking login opens modal; customer continues, admin retains dashboard",as
   vm.runInNewContext(script,{document:{addEventListener:(e,f)=>init=f,getElementById:id=>fields[id]},window:{location},bootstrap:{Modal:{getOrCreateInstance:()=>({show:()=>shown++}),getInstance:()=>({hide:()=>{}})}},fetch:async()=>({ok:true,json:async()=>({usuario:{nome:"Teste",perfil}})}),atualizarMenuUsuario:async()=>menu++});
   init();assert.equal(shown,search?1:0);await submit({preventDefault:()=>{}});assert.equal(redirect,expected);assert.equal(menu,expected?0:1);
  }
- assert.match(home,/data-bs-target="#modalCad">\s*Ainda não tenho conta/);
- assert.match(home,/data-bs-target="#modalEntrar">\s*Já tenho conta/);
+ assert.match(home,/data-bs-target="#modalCad">\s*Criar conta/);
+ assert.match(home,/data-bs-target="#modalEntrar">\s*Entrar/);
 });
 test("successful booking registration prefills login and returns to entry modal",async()=>{
  let init,submit,hidden,shown=0;
