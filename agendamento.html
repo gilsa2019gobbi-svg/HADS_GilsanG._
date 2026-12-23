@@ -86,11 +86,10 @@
     
         /* ----- INICIO - SELETORES PERSONALIZADOS BILHALVA ----- */
         .booking-card select[hidden], .booking-picker-trigger[hidden] { display: none !important; }
-        .booking-picker-trigger { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background-image: none; cursor: pointer; }
-        .booking-card .booking-picker-trigger { padding-right: 13px; }
-        .booking-picker-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .booking-picker-trigger::after { content: ""; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 3px 0 0; flex: 0 0 9px; }
-        .booking-picker-trigger:disabled { color: #686868; cursor: default; background: #f7f7f7; }
+        .booking-card .form-select.booking-picker-trigger { position: relative; display: flex; align-items: center; padding-right: 39px; text-align: left; appearance: none; background-image: none; cursor: pointer; }
+        .booking-picker-trigger .booking-picker-caption { display: block; min-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .booking-card .booking-picker-trigger::after { content: ""; position: absolute; display: block; right: 16px; top: 50%; width: 9px; height: 9px; box-sizing: border-box; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-72%) rotate(45deg); pointer-events: none; }
+        .booking-card .booking-picker-trigger:disabled { color: #686868; cursor: default; background: #f7f7f7; }
         .booking-picker-trigger:focus-visible { outline: 2px solid #947800; outline-offset: 2px; }
         .booking-picker {
             position: fixed; margin: auto; width: min(440px, calc(100% - 24px)); max-width: none; max-height: min(82vh, 650px); max-height: min(82dvh, 650px);
@@ -198,3 +197,4 @@
     <!-- FIM - JAVASCRIPT -->
 </body>
 </html>
+
