@@ -28,7 +28,7 @@ function mountCommunication(app,{pool,autenticar,verificarAdmin,push}) {
             const date=localDate(new Date(booking.data_hora));
             const part=new Intl.DateTimeFormat("en-US",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(booking.data_hora));
             const minute=Number(part.find(x=>x.type==="hour").value)*60+Number(part.find(x=>x.type==="minute").value);
-            const {rows:waiting}=await db.query("SELECT w.* FROM public.bilhalva_lista_espera w JOIN public.servicos s ON s.id=w.servico_id WHERE w.status='aguardando' AND w.data_desejada=$1 AND (w.barbeiro_id IS NULL OR w.barbeiro_id=$2) AND (w.periodo='qualquer' OR (w.periodo='manha' AND $3<720) OR (w.periodo='tarde' AND $3>=720)) AND NOT EXISTS (SELECT 1 FROM public.agendamentos a WHERE a.usuario_id=w.usuario_id AND a.status='agendado' AND a.data_hora<$4+s.duracao_minutos*interval '1 minute' AND a.data_hora+a.duracao_minutos*interval '1 minute'>$4) ORDER BY w.atualizado_em,w.id FOR UPDATE OF w",[date,booking.barbeiro_id,minute,booking.data_hora]);
+            const {rows:waiting}=await db.query("SELECT w.* FROM public.bilhalva_lista_espera w JOIN public.servicos s ON s.id=w.servico_id WHERE w.status='aguardando' AND w.data_desejada=$1 AND (w.barbeiro_id IS NULL OR w.barbeiro_id=$2) AND (w.periodo='qualquer' OR (w.periodo='manha' AND $3<720) OR (w.periodo='tarde' AND $3>=720)) AND NOT EXISTS (SELECT 1 FROM public.agendamentos a WHERE a.usuario_id=w.usuario_id AND a.status='agendado' AND a.data_hora<$4::timestamptz+s.duracao_minutos*interval '1 minute' AND a.data_hora+a.duracao_minutos*interval '1 minute'>$4) ORDER BY w.atualizado_em,w.id FOR UPDATE OF w",[date,booking.barbeiro_id,minute,booking.data_hora]);
             for(const item of waiting) {
                 const barber=item.barbeiro_id||booking.barbeiro_id;
                 if(!await availableSlot(db,barber,item.servico_id,date,booking.data_hora))continue;
@@ -55,7 +55,7 @@ function mountCommunication(app,{pool,autenticar,verificarAdmin,push}) {
         res.set("Cache-Control","private, no-store");
         if(!await ready)return res.status(503).json({mensagem:"Lista de espera indisponível."});
         try {
-            const {rows}=await pool.query("SELECT w.id,w.data_desejada,w.periodo,w.status,w.vaga_data_hora,w.oferta_expira_em,w.criado_em,u.nome,u.whatsapp,s.nome AS servico,b.nome AS barbeiro FROM public.bilhalva_lista_espera w JOIN public.usuarios u ON u.id=w.usuario_id JOIN public.servicos s ON s.id=w.servico_id LEFT JOIN public.barbeiros b ON b.id=w.barbeiro_id WHERE w.status IN ('aguardando','avisado') ORDER BY w.data_desejada,w.criado_em LIMIT 200");
+            const {rows}=await pool.query("SELECT w.id,w.data_desejada::text,w.periodo,w.status,w.vaga_data_hora,w.oferta_expira_em,w.criado_em,u.nome,u.whatsapp,s.nome AS servico,b.nome AS barbeiro FROM public.bilhalva_lista_espera w JOIN public.usuarios u ON u.id=w.usuario_id JOIN public.servicos s ON s.id=w.servico_id LEFT JOIN public.barbeiros b ON b.id=w.barbeiro_id WHERE w.status IN ('aguardando','avisado') ORDER BY w.data_desejada,w.criado_em LIMIT 200");
             res.json({lista:rows});
         } catch(e) {console.error("Lista de espera admin:",e.code||e.name);res.status(500).json({mensagem:"Não foi possível consultar a lista de espera."});}
     });
@@ -71,14 +71,14 @@ function mountCommunication(app,{pool,autenticar,verificarAdmin,push}) {
     app.get("/api/v11/admin/comunicacao/envios",autenticar,verificarAdmin,async(req,res)=>{
         res.set("Cache-Control","private, no-store");
         try {
-            const {rows}=await pool.query("SELECT canal,id,tipo,status,enviar_em,cliente,servico,data_hora FROM (SELECT 'E-mail'::text AS canal,n.id::text AS id,n.tipo::text AS tipo,n.estado::text AS status,n.enviar_em,u.nome AS cliente,s.nome AS servico,a.data_hora FROM public.notificacoes n JOIN public.agendamentos a ON a.id=n.agendamento_id JOIN public.usuarios u ON u.id=a.usuario_id JOIN public.servicos s ON s.id=a.servico_id UNION ALL SELECT 'Push'::text,pf.id::text,CASE WHEN pf.tipo='novo' AND pf.usuario_id<>a.usuario_id THEN 'vaga_lista'::text ELSE pf.tipo::text END,pf.estado::text,pf.enviar_em,u.nome,s.nome,a.data_hora FROM public.push_fila pf JOIN public.agendamentos a ON a.id=pf.agendamento_id JOIN public.usuarios u ON u.id=pf.usuario_id JOIN public.servicos s ON s.id=a.servico_id) q ORDER BY enviar_em DESC,id DESC LIMIT 150");
+            const {rows}=await pool.query("SELECT canal,id,tipo,status,enviar_em,cliente,servico,data_hora FROM (SELECT 'E-mail'::text AS canal,n.id::text AS id,n.tipo::text AS tipo,n.estado::text AS status,n.enviar_em,u.nome AS cliente,s.nome AS servico,a.data_hora FROM public.notificacoes n JOIN public.agendamentos a ON a.id=n.agendamento_id JOIN public.usuarios u ON u.id=a.usuario_id JOIN public.servicos s ON s.id=a.servico_id UNION ALL SELECT 'Push'::text,pf.id::text,pf.tipo::text,pf.estado::text,pf.enviar_em,u.nome,s.nome,a.data_hora FROM public.push_fila pf JOIN public.agendamentos a ON a.id=pf.agendamento_id JOIN public.usuarios u ON u.id=pf.usuario_id JOIN public.servicos s ON s.id=a.servico_id) q ORDER BY enviar_em DESC,id DESC LIMIT 150");
             res.json({envios:rows});
         } catch(e) {console.error("Histórico de comunicação:",e.code||e.name);res.status(500).json({mensagem:"Não foi possível consultar os envios."});}
     });
     app.get("/api/v11/me/avisos",autenticar,async(req,res)=>{
         res.set("Cache-Control","private, no-store");
         try {
-            const {rows}=await pool.query("SELECT a.id,a.data_hora,a.status,a.duracao_minutos,s.nome AS servico,COALESCE(a.preco_servico,s.preco) AS preco,b.nome AS barbeiro FROM public.agendamentos a JOIN public.servicos s ON s.id=a.servico_id JOIN public.barbeiros b ON b.id=a.barbeiro_id WHERE a.usuario_id=$1 AND ((a.status='agendado' AND a.data_hora>now()) OR (a.status IN ('cancelado','concluido') AND a.data_hora>now()-interval '90 days')) ORDER BY CASE WHEN a.status='agendado' THEN 0 ELSE 1 END,a.data_hora ASC LIMIT 30",[req.usuario.id]);
+            const {rows}=await pool.query("SELECT a.id,a.data_hora,a.status,a.duracao_minutos,s.nome AS servico,COALESCE(a.preco_servico,s.preco) AS preco,b.nome AS barbeiro FROM public.agendamentos a JOIN public.servicos s ON s.id=a.servico_id JOIN public.barbeiros b ON b.id=a.barbeiro_id WHERE a.usuario_id=$1 AND ((a.status='agendado' AND a.data_hora>now()) OR (a.status IN ('cancelado','concluido','falta') AND a.data_hora>now()-interval '90 days')) ORDER BY CASE WHEN a.status='agendado' THEN 0 ELSE 1 END,CASE WHEN a.status='agendado' THEN a.data_hora END ASC,a.data_hora DESC LIMIT 30",[req.usuario.id]);
             res.json({avisos:rows});
         } catch(e) {console.error("Avisos do cliente:",e.code||e.name);res.status(500).json({mensagem:"Não foi possível consultar as atualizações."});}
     });

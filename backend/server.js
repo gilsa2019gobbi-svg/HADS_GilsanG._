@@ -1236,7 +1236,7 @@ app.get(
                     a.id,
                     a.data_hora,
                     a.duracao_minutos,
-                    a.status,
+                    a.status, pc.nome AS pacote,
                     s.nome AS servico,
                     COALESCE(a.preco_servico,s.preco) AS preco,
                     (a.preco_servico IS NOT NULL) AS preco_historico_confirmado,
@@ -1246,6 +1246,8 @@ app.get(
                     ON s.id = a.servico_id
                  INNER JOIN public.barbeiros b
                     ON b.id = a.barbeiro_id
+                 LEFT JOIN bilhalva.consumos m ON m.agendamento_id=a.id
+                 LEFT JOIN public.pacotes_clientes pc ON pc.id=m.pacote_cliente_id
                  WHERE a.usuario_id = $1
                  ORDER BY a.data_hora DESC`,
                 [req.usuario.id]
@@ -1273,116 +1275,8 @@ app.get(
 
 // ----- FIM - LISTAR MEUS AGENDAMENTOS -----
 
-// ----- INICIO - CADASTRAR MENSAGEM DE CONTATO -----
+app.post("/api/contatos", (_req,res)=>res.status(410).json({mensagem:"Acesse a página de atendimento para falar com a barbearia."}));
 
-app.post("/api/contatos", async (req, res) => {
-    try {
-        const {
-            nome,
-            telefone,
-            email,
-            assunto,
-            mensagem
-        } = req.body || {};
-
-        const campos = [
-            nome,
-            telefone,
-            email,
-            assunto,
-            mensagem
-        ];
-
-        if (
-            campos.some(campo => typeof campo !== "string")
-        ) {
-            return res.status(400).json({
-                mensagem:
-                    "Preencha todos os campos corretamente."
-            });
-        }
-
-        const nomeLimpo = nome.trim();
-        const telefoneLimpo = telefone.trim();
-        const emailLimpo = email.trim().toLowerCase();
-        const assuntoLimpo = assunto.trim();
-        const mensagemLimpa = mensagem.trim();
-
-        if (
-            !nomeLimpo ||
-            !telefoneLimpo ||
-            !emailLimpo ||
-            !assuntoLimpo ||
-            !mensagemLimpa
-        ) {
-            return res.status(400).json({
-                mensagem: "Todos os campos são obrigatórios."
-            });
-        }
-
-        if (
-            nomeLimpo.length > 150 ||
-            telefoneLimpo.length > 20 ||
-            emailLimpo.length > 255 ||
-            assuntoLimpo.length > 150 ||
-            mensagemLimpa.length > 3000
-        ) {
-            return res.status(400).json({
-                mensagem:
-                    "Um ou mais campos ultrapassaram o tamanho permitido."
-            });
-        }
-
-        if (
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)
-        ) {
-            return res.status(400).json({
-                mensagem: "Informe um e-mail válido."
-            });
-        }
-
-        const resultado = await pool.query(
-            `INSERT INTO public.contatos
-                (
-                    nome,
-                    telefone,
-                    email,
-                    assunto,
-                    mensagem
-                )
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING id, criado_em`,
-            [
-                nomeLimpo,
-                telefoneLimpo,
-                emailLimpo,
-                assuntoLimpo,
-                mensagemLimpa
-            ]
-        );
-
-        return res.status(201).json({
-            mensagem: "Mensagem enviada com sucesso!",
-            contato: {
-                id: resultado.rows[0].id,
-                criado_em: resultado.rows[0].criado_em
-            }
-        });
-
-    } catch (erro) {
-        console.error(
-            "Erro ao salvar mensagem de contato:",
-            erro.message
-        );
-
-        return res.status(500).json({
-            mensagem:
-                "Erro ao enviar mensagem. Tente novamente."
-        });
-    }
-});
-
-// ----- FIM - CADASTRAR MENSAGEM DE CONTATO -----
 
 // ----- INICIO - VERIFICAR ACESSO ADMINISTRATIVO -----
 

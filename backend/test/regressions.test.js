@@ -50,7 +50,7 @@ test("older booking response cannot overwrite the current selection", async () =
             set innerHTML(_) { this.options = [{value:""}]; this.value = ""; }
         };
     }
-    const ids = Object.fromEntries(["form-agendamento","servico","barbeiro","data","horario","mensagem-agendamento","btn-confirmar"].map(x=>[x,element()]));
+    const ids = Object.fromEntries(["form-agendamento","servico","barbeiro","data","horario","mensagem-agendamento","btn-confirmar","entrar-lista-espera","lista-espera-status"].map(x=>[x,element()]));
     const pending = [];
     const doc = {
         getElementById: id => ids[id],

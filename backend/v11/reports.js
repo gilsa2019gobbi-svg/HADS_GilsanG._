@@ -4,31 +4,25 @@ const { validDate } = require("./domain");
 // ----- INICIO - CONSULTA DE RELATORIO DIARIO -----
 // Os valores por pacote representam a parcela proporcional do pacote utilizado,
 // nao um novo recebimento em dinheiro no dia do atendimento.
-const RELATORIO_SQL = `
-WITH atendimentos_dia AS (
-    SELECT a.id,
+const BASE = `
+    SELECT a.id, a.data_hora, a.status,a.duracao_minutos,
            a.barbeiro_id,
            s.nome AS nome_servico,
            (uso.pacote_cliente_id IS NOT NULL) AS usa_pacote,
            (a.preco_servico IS NULL AND uso.pacote_cliente_id IS NULL) AS preco_sem_historico,
            CASE WHEN uso.pacote_cliente_id IS NOT NULL
-                THEN ROUND(pc.preco::numeric / NULLIF(pc.quantidade, 0), 2)
+                THEN ROUND(pc.preco * uso.ordem / NULLIF(pc.quantidade, 0), 2)
+                   - ROUND(pc.preco * (uso.ordem-1) / NULLIF(pc.quantidade, 0), 2)
                 ELSE COALESCE(a.preco_servico, s.preco)::numeric
            END AS valor_estimado
     FROM public.agendamentos a
     JOIN public.servicos s ON s.id = a.servico_id
-    LEFT JOIN LATERAL (
-        SELECT m.pacote_cliente_id
-        FROM public.movimentos_pacote m
-        WHERE m.agendamento_id = a.id
-          AND m.tipo = 'consumo'
-          AND NOT EXISTS (
-              SELECT 1 FROM public.movimentos_pacote est
-              WHERE est.agendamento_id = a.id AND est.tipo = 'estorno'
-          )
-        LIMIT 1
-    ) uso ON TRUE
+    LEFT JOIN bilhalva.consumos uso ON uso.agendamento_id=a.id
     LEFT JOIN public.pacotes_clientes pc ON pc.id = uso.pacote_cliente_id
+`;
+const RELATORIO_SQL = `
+WITH atendimentos_dia AS (
+${BASE}
     WHERE a.status = 'concluido'
       AND a.data_hora >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo')
       AND a.data_hora < (($1::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')
@@ -95,6 +89,15 @@ function consolidarRelatorio(data, registros) {
 }
 
 function mountReports(app, { pool, autenticar, verificarAdmin }) {
+    const {mountPeriod,range,readPeriod}=require("./period");
+    mountPeriod(app,{pool,autenticar,verificarAdmin,BASE,centavos});
+    // Conferir as consultas no início sem registrar dados dos clientes.
+    if(pool) {
+        const data=require("./domain").localDate(new Date());
+        readPeriod(range({periodo:"mes",data}),{pool,BASE,centavos})
+            .then(()=>console.log("Bilhalva: consulta mensal, pacotes e caixa disponíveis."))
+            .catch(e=>console.error("Bilhalva: verificação mensal falhou",e.code||e.name));
+    }
     // ----- INICIO - API ADMINISTRATIVA DE RELATORIOS -----
     app.get("/api/admin/relatorios/diario", autenticar, verificarAdmin, async (req, res) => {
         let data;
@@ -103,7 +106,10 @@ function mountReports(app, { pool, autenticar, verificarAdmin }) {
 
         try {
             const { rows } = await pool.query(RELATORIO_SQL, [data]);
-            return res.status(200).json(consolidarRelatorio(data, rows));
+            const report=consolidarRelatorio(data,rows);
+            const cash=await require("./period").receipts(pool,data,data,centavos);
+            report.total.recebido=reais(cash.paid);
+            return res.status(200).json(report);
         } catch (erro) {
             console.error("Erro ao gerar relatório diário:", erro.code || erro.name);
             return res.status(500).json({ mensagem: "Não foi possível consultar o relatório." });

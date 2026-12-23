@@ -176,8 +176,8 @@
     </style>
     <!-- FIM - ESTILO DO PAINEL -->
 
-    <link rel="stylesheet" href="./assets/css/gestao-v11.css">
-    <link rel="stylesheet" href="./assets/css/relatorios.css?v=2">
+    <link rel="stylesheet" href="./assets/css/gestao-v11.css?v=agenda-13">
+    <link rel="stylesheet" href="./assets/css/relatorios.css?v=agenda-13">
     <link rel="stylesheet" href="./assets/css/comunicacao.css?v=espera-1">
     <link rel="stylesheet" href="./assets/css/admin-mobile.css?v=1">
     <!-- ----- INICIO - PWA BILHALVA ----- -->
@@ -213,14 +213,14 @@
             </a>
             <!-- ----- INICIO - SUBMENU AGENDAMENTOS ----- -->
             <div class="menu-grupo">
-                <a href="#agendamentos" data-secao="agendamentos">
+                <a href="#agenda" data-secao="agenda">
                 <i class="bi bi-calendar-check"></i>
                 Agendamentos
             </a>
                 <button type="button" class="menu-expandir" aria-label="Mostrar opções de agendamentos" aria-expanded="false" aria-controls="submenu-agendamentos"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
             </div>
             <div id="submenu-agendamentos" class="menu-sub" hidden>
-                <a href="#agenda" data-secao="agenda">Agenda do dia</a>
+                <a href="#agendamentos" data-secao="agendamentos">Histórico geral</a>
                 <a href="#bloqueios" data-secao="bloqueios">Folgas e bloqueios</a>
             </div>
             <!-- ----- FIM - SUBMENU AGENDAMENTOS ----- -->
@@ -1445,10 +1445,8 @@
   <div id="app" hidden>
 <section id="agenda" class="painel-secao v11-section">
 <h1>Agenda do dia</h1>
-<label for="data-agenda">Data</label><input id="data-agenda" type="date" class="form-control mb-3">
-<button id="atualizar-agenda" type="button" class="btn btn-outline-secondary mb-3">Atualizar agenda</button>
-<div id="lista-agenda"></div>
-<details id="manual"><summary>Novo agendamento manual</summary>
+<div class="ag-tools"><label>Data da agenda<input id="data-agenda" type="date" class="form-control" required></label>
+<details id="manual"><summary>＋ Novo agendamento</summary>
 <form id="form-manual" class="form-grid">
 <label>Buscar cliente<input id="busca-manual" class="form-control" minlength="2" autocomplete="off"></label>
 <button type="button" id="buscar-manual" class="btn btn-outline-secondary">Buscar</button>
@@ -1457,11 +1455,15 @@
 <label>Serviço<select id="servico-manual" required class="form-select"></select></label>
 <label>Horário<select id="horario-manual" required class="form-select"></select></label>
 <button class="btn btn-main" type="submit">Agendar</button>
-</form></details>
+</form></details></div>
+<div id="ag-resumo" aria-label="Resumo do dia"></div>
+<p id="ag-aviso" role="status" hidden></p>
+<div id="lista-agenda"></div>
 </section>
 <section id="config" class="painel-secao v11-section">
 <h1>Configurações e horários</h1><p>As mudanças afetam novas reservas. Reservas existentes permanecem.</p>
 <form id="form-config">
+<label>WhatsApp de atendimento<input id="whatsapp-loja" class="form-control" type="tel" maxlength="24" placeholder="DDD + número"><small>Deixe em branco para ocultar o botão de contato.</small></label>
 <label>Nome da barbearia<input id="nome" maxlength="100" required class="form-control"></label>
 <label>Intervalo de horários<select id="intervalo" class="form-select"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option></select></label>
 <div id="dias"></div>
@@ -1510,6 +1512,7 @@
 <label>Buscar cliente<input id="busca-compra" class="form-control" minlength="2" autocomplete="off"></label>
 <button type="button" id="buscar-compra" class="btn btn-outline-secondary">Buscar</button>
 <label>Cliente<select id="cliente-compra" required class="form-select"></select></label>
+<label><input id="compra-recebida" type="checkbox"> Pagamento integral recebido</label>
 <label>Pacote<select id="pacote-compra" required class="form-select"></select></label>
 <button class="btn btn-main">Registrar compra</button>
 <button id="saldo-cliente" type="button" class="btn btn-outline-secondary">Ver saldos do cliente</button>
@@ -1523,7 +1526,7 @@
 <label>Conta<select id="cliente-acesso" required class="form-select"></select></label>
 <label>Barbeiro<select id="barbeiro-acesso" required class="form-select"></select></label>
 <label><input type="checkbox" id="pode-agendar"> Criar e cancelar agendamentos</label>
-<label><input type="checkbox" id="pode-concluir"> Concluir atendimentos e utilizar pacotes</label>
+<label><input type="checkbox" id="pode-concluir"> Corrigir presença e faltas</label>
 <button class="btn btn-main">Salvar acesso</button>
 </form><div id="lista-acessos"></div>
 </section>
@@ -1543,10 +1546,10 @@
 
     <!-- INICIO - JAVASCRIPT -->
     <script src="./assets/js/bootstrap.bundle.min.js"></script>
-    <script src="./assets/js/admin.js?v=bilhalva-2"></script>
-    <script src="./assets/js/gestao-v11.js"></script>
-    <script src="./assets/js/relatorios.js?v=2"></script>
-    <script src="./assets/js/comunicacao-admin.js?v=espera-1"></script>
+    <script src="./assets/js/admin.js?v=agenda-13"></script>
+    <script src="./assets/js/gestao-v11.js?v=agenda-13"></script>
+    <script src="./assets/js/relatorios.js?v=agenda-13"></script>
+    <script src="./assets/js/comunicacao-admin.js?v=agenda-13"></script>
     <script src="./assets/js/admin-mobile.js?v=1"></script>
     <!-- FIM - JAVASCRIPT -->
 

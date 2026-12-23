@@ -20,5 +20,5 @@ document.addEventListener("DOMContentLoaded",()=>{
         }catch(e){target.textContent=e.message;}finally{busy=false;}
     });
     // Link only for staff/admin accounts. The API still validates every operation.
-    fetch("/api/v11/gestao/me",{credentials:"same-origin",cache:"no-store"}).then(r=>{if(r.ok)document.getElementById("link-gestao-v11").hidden=false;}).catch(()=>{});
+    fetch("/api/v11/gestao/me?opcional=1",{credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok&&(await r.json()).acesso)document.getElementById("link-gestao-v11").hidden=false;}).catch(()=>{});
 });

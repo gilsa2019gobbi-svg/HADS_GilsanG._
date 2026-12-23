@@ -36,12 +36,12 @@ self.addEventListener("push",event=>{
     const body=typeof data.body==="string"?data.body.slice(0,200):"Abra a agenda para conferir.";
     event.waitUntil(self.registration.showNotification(title,{
         body,icon:"/assets/img/pwa/icon-192.png",badge:"/assets/img/pwa/notification-badge-v1.png",
-        vibrate:[180,100,180],data:{url:data.url==="/meus-agendamentos.html"?"/meus-agendamentos.html":"/gestao-v11.html"}
+        vibrate:[180,100,180],data:{url:["/meus-agendamentos.html","/meus-agendamentos.html#lista-espera-cliente"].includes(data.url)?data.url:"/gestao-v11.html"}
     }));
 });
 self.addEventListener("notificationclick",event=>{
     event.notification.close();
-    const url=event.notification.data?.url==="/meus-agendamentos.html"?"/meus-agendamentos.html":"/gestao-v11.html";
+    const url=["/meus-agendamentos.html","/meus-agendamentos.html#lista-espera-cliente"].includes(event.notification.data?.url)?event.notification.data?.url:"/gestao-v11.html";
     event.waitUntil(clients.openWindow(url));
 });
 // ----- FIM - AVISOS WEB PUSH -----

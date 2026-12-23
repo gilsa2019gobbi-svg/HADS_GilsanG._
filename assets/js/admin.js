@@ -322,6 +322,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     });
 
                 link.classList.add("active");
+                if (["dashboard","agendamentos"].includes(secao)) carregarAgendamentos().catch(()=>exibirErroTabela("tabela-agendamentos",7));
             });
         });
 
@@ -519,6 +520,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             etiqueta.classList.add("bg-success");
             etiqueta.textContent = "Agendado";
 
+        } else if (valor === "falta") {
+            etiqueta.className="badge bg-dark";
+            etiqueta.textContent="Falta";
         } else if (valor === "cancelado") {
 
             etiqueta.classList.add("bg-secondary");

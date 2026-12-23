@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     };
     const v=(id)=>$(id).value;
     const checked=id=>$(id).checked;
-    const dateLocal=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const dateLocal=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const fmt=val=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(val));
     const money=x=>Number(x).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
     const opt=(value,name)=>{const o=document.createElement("option");o.value=value;o.textContent=name;return o;};
@@ -66,32 +66,87 @@ document.addEventListener("DOMContentLoaded",async()=>{
         if(current!==slotVersion)return;
         $("horario-manual").replaceChildren(opt("","Selecione"),...data.horarios.map(h=>opt(h.data_hora,h.horario)));
     }
-    async function loadAgenda(){
-        const current=++agendaVersion;
-        const d=await api(prefix+"/gestao/agendamentos?"+new URLSearchParams({data:v("data-agenda")}));
-        if(current!==agendaVersion)return;
-        clear("lista-agenda");if(!d.agendamentos.length)item("lista-agenda","Nenhum atendimento","Não há reservas para esta data.");
-        for(const a of d.agendamentos){
-            const actions=[];
-            if(a.status==="agendado"&&new Date(a.data_hora)>new Date()&&(admin()||access.pode_agendar)){
-                actions.push(btn("Cancelar",async()=>{
-                    if(!confirm("Cancelar este agendamento?"))return;
-                    await api(prefix+"/gestao/agendamentos/"+a.id+"/cancelar","PATCH");await loadAgenda();await available();say("Agendamento cancelado.");
-                }));
-            }
-            if(a.status==="agendado"&&new Date(a.data_hora)<=new Date()&&(admin()||access.pode_concluir)){
-                actions.push(btn("Concluir",async()=>{
-                    const d=await api(prefix+"/gestao/agendamentos/"+a.id+"/pacotes");
-                    const box=document.createElement("div");box.className="actions";
-                    const sel=document.createElement("select");sel.className="form-select";sel.setAttribute("aria-label","Pacote a utilizar");sel.append(opt("","Sem pacote"),...d.pacotes.map(p=>opt(p.id,p.nome+" · saldo "+p.saldo)));
-                    box.append(sel,btn("Confirmar conclusão",async()=>{await api(prefix+"/gestao/agendamentos/"+a.id+"/concluir","PATCH",{pacote_cliente_id:sel.value||null});await loadAgenda();say("Atendimento concluído.");}),btn("Fechar",()=>box.remove()));
-                    const parent=document.getElementById("lista-agenda");parent.append(box);sel.focus();box.scrollIntoView({block:"nearest"});
-                }));
-            }
-            if(admin()&&a.status==="concluido")actions.push(btn("Estornar crédito",async()=>{if(!confirm("Estornar o crédito utilizado, mantendo o atendimento concluído?"))return;await api(prefix+"/admin/agendamentos/"+a.id+"/estornar","POST");say("Crédito estornado.");}));
-            item("lista-agenda",fmt(a.data_hora)+" · "+a.cliente,a.barbeiro+" • "+a.servico+" • "+a.status,actions);
-        }
+    // ----- INICIO - AGENDA DO DIA -----
+    const statuses={agendado:"Agendado",concluido:"Concluído",falta:"Falta",cancelado:"Cancelado"};
+    const clock=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
+    function tag(type,cls,text){
+        const n=document.createElement(type);n.className=cls;n.textContent=text;return n;
     }
+    function agendaRow(a){
+        const row=tag("article","ag-row "+a.status,"");
+        const start=new Date(a.data_hora);
+        const times=tag("div","ag-time",clock.format(start));
+        times.append(tag("small","",clock.format(+start+a.duracao_minutos*60000)));
+        const info=tag("div","ag-info","");
+        info.append(tag("strong","",a.cliente),tag("span","",a.servico+" · "+a.barbeiro));
+        if(a.pacote)info.append(tag("small","","1 crédito · "+a.pacote));
+        if(admin()&&a.recebimento)info.append(tag("small","","Recebido · "+money(a.valor)));
+        const badge=tag("span","ag-state",a.status==="agendado"&&a.iniciou&&!a.terminou?"Em atendimento":statuses[a.status]);
+        row.append(times,info,badge);
+        const menu=tag("details","ag-menu","");
+        const summary=tag("summary","","•••");
+        summary.setAttribute("aria-label","Ações de "+a.cliente+" às "+clock.format(start));
+        const list=tag("div","ag-options","");
+        menu.append(summary,list);
+        function action(label,path,method,body,question){
+            list.append(btn(label,async()=>{
+                if(!confirm(question||label+"?"))return;
+                menu.open=false;
+                const result=await api(prefix+path,method,body);
+                say(result.mensagem||"Pagamento registrado.");
+                await loadAgenda();
+                if($("manual").open)await available();
+            }));
+        }
+        const base="/gestao/agendamentos/"+a.id;
+        const correct=(label,status)=>action(label,base+"/correcao","PATCH",{anterior:a.status,status},
+            label+"?"+(a.consumo?" O crédito será devolvido.":"")+(a.recebimento?" O pagamento permanecerá no caixa até você anulá-lo.":""));
+        if(a.status==="agendado"&&!a.iniciou&&(admin()||access.pode_agendar))
+            action("Cancelar agendamento",base+"/cancelar","PATCH");
+        if(a.iniciou&&(admin()||access.pode_concluir)&&a.status!=="cancelado"){
+            if(a.status!=="falta")correct("Cliente não compareceu","falta");
+            else if(a.terminou)correct("Corrigir falta para concluído","concluido");
+            if(admin())correct("Corrigir para cancelado","cancelado");
+        }
+        if(admin()&&a.status==="concluido"&&a.consumo)
+            action("Estornar crédito","/admin/agendamentos/"+a.id+"/estornar","POST",{consumo:a.consumo},"Devolver o crédito e considerar o serviço avulso?");
+        if(admin()&&a.recebimento)
+            action("Anular recebimento","/admin/recebimentos/"+a.recebimento+"/anular","PATCH");
+        else if(admin()&&a.status==="concluido"&&!a.consumo&&Number(a.valor)>0)
+            action("Registrar recebimento","/admin/recebimentos/servico/"+a.id,"POST",undefined,"Confirma que recebeu "+money(a.valor)+" pelo serviço?");
+        if(list.childElementCount)row.append(menu);
+        return row;
+    }
+    let previous="",loading=false;
+    async function loadAgenda(quiet=false){
+        const current=++agendaVersion,date=v("data-agenda");
+        const alert=$("ag-aviso");
+        if(!quiet){
+            previous="";clear("lista-agenda");clear("ag-resumo");
+            alert.hidden=false;alert.textContent=date?"Consultando agenda…":"Escolha uma data.";
+        }
+        if(!date){loading=false;return;}
+        loading=true;
+        try{
+            const d=await api(prefix+"/gestao/agendamentos?"+new URLSearchParams({data:date}));
+            if(current!==agendaVersion||date!==v("data-agenda"))return;
+            alert.hidden=true;
+            const key=JSON.stringify(d.agendamentos);
+            if(previous===key||quiet&&document.querySelector(".ag-menu[open]"))return;
+            const rows=d.agendamentos;
+            $("ag-resumo").replaceChildren(...Object.entries(statuses).map(([id,label])=>{
+                const stat=tag("div",id,"");stat.append(tag("strong","",rows.filter(r=>r.status===id).length),tag("small","",label+"s"));return stat;
+            }));
+            $("lista-agenda").replaceChildren(...rows.map(agendaRow));
+            if(!rows.length)item("lista-agenda","Dia livre","Nenhum agendamento para esta data.");
+            previous=key;
+        }catch(e){
+            if(current===agendaVersion){alert.hidden=false;alert.textContent=e.message+" Tentaremos atualizar novamente.";}
+        }finally{if(current===agendaVersion)loading=false;}
+    }
+    document.addEventListener("click",e=>document.querySelectorAll(".ag-menu[open]").forEach(m=>{if(!m.contains(e.target))m.open=false;}));
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".ag-menu[open]").forEach(m=>{m.open=false;m.firstChild.focus();});});
+    // ----- FIM - AGENDA DO DIA -----
     function minutes(x){if(x===1440)return "24:00";return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0");}
     function parseTime(t,optional=false){
         if(!t&&optional)return null;
@@ -103,7 +158,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     async function loadConfig(){
         const [c,n]=await Promise.all([api(prefix+"/admin/configuracao"),api(prefix+"/admin/notificacoes")]);
         $("notificacoes-status").textContent=(n.envio_automatico?"Envio SMTP habilitado pelo servidor.":"Envio SMTP desabilitado pelo servidor.")+" "+n.resumo.map(x=>x.estado+": "+x.quantidade).join(" · ");
-        $("nome").value=c.nome;$("intervalo").value=c.intervalo_minutos;$("notificacoes").checked=c.notificacoes_email;
+        $("whatsapp-loja").value=c.whatsapp||"";$("nome").value=c.nome;$("intervalo").value=c.intervalo_minutos;$("notificacoes").checked=c.notificacoes_email;
         clear("dias");
         const labels=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
         for(const d of c.dias){
@@ -130,7 +185,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }
     async function loadAccess(){
         const d=await api(prefix+"/admin/acessos");clear("lista-acessos");
-        for(const p of d.acessos)item("lista-acessos",p.nome,(barbers.find(x=>String(x.id)===String(p.barbeiro_id))?.nome||"Profissional inativo")+" · "+(p.ativo?"Ativo":"Inativo")+" · "+(p.pode_agendar?"Agendar ":"")+(p.pode_concluir?"Concluir":""),[btn("Editar",()=>{
+        for(const p of d.acessos)item("lista-acessos",p.nome,(barbers.find(x=>String(x.id)===String(p.barbeiro_id))?.nome||"Profissional inativo")+" · "+(p.ativo?"Ativo":"Inativo")+" · "+(p.pode_agendar?"Agendar ":"")+(p.pode_concluir?"Corrigir presença":""),[btn("Editar",()=>{
             select("cliente-acesso",[{id:p.usuario_id,nome:p.nome}],"Selecione");$("cliente-acesso").value=p.usuario_id;$("barbeiro-acesso").value=p.barbeiro_id;$("pode-agendar").checked=p.pode_agendar;$("pode-concluir").checked=p.pode_concluir;
         }),btn("Revogar",async()=>{if(!confirm("Revogar o acesso deste profissional?"))return;await api(prefix+"/admin/acessos/"+p.usuario_id,"DELETE");await loadAccess();say("Acesso revogado.");})]);
     }
@@ -166,16 +221,28 @@ document.addEventListener("DOMContentLoaded",async()=>{
             await showTab("agenda");
         }
     }catch(e){say(e.message+" Entre com uma conta autorizada.",true);return;}
-    click("atualizar-agenda",loadAgenda);
+    let lastToday=dateLocal();
+    const refresh=()=>{
+        if(document.hidden||loading||!$("agenda").getClientRects().length||document.querySelector(".ag-menu[open]"))return;
+        const today=dateLocal();
+        if(lastToday!==today&&!$("manual").open){
+            if(v("data-agenda")===lastToday){$("data-agenda").value=today;available().catch(e=>say(e.message,true));}
+            lastToday=today;
+        }
+        void loadAgenda(true);
+    };
+    setInterval(refresh,25000);
+    document.addEventListener("visibilitychange",refresh);
+    $("manual").addEventListener("toggle",()=>{if($("manual").open)available().catch(e=>say(e.message,true));});
     for(const id of ["barbeiro-manual","servico-manual","data-agenda"])$(id).addEventListener("change",async()=>{try{if(id==="data-agenda")await loadAgenda();await available();}catch(e){say(e.message,true);}});
     for(const k of ["manual","compra","acesso"])click("buscar-"+k,()=>search(k));
-    bind("form-manual",async()=>{await api(prefix+"/gestao/agendamentos","POST",{usuario_id:v("cliente-manual"),barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data_hora:v("horario-manual")});await loadAgenda();await available();say("Agendamento criado.");});
+    bind("form-manual",async()=>{await api(prefix+"/gestao/agendamentos","POST",{usuario_id:v("cliente-manual"),barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data_hora:v("horario-manual")});$("manual").open=false;$("form-manual").reset();clear("cliente-manual");await loadAgenda();await available();say("Agendamento criado.");});
     bind("form-config",async()=>{
         const dias=[...$("dias").children].map(row=>{
             const val=k=>row.querySelector('[data-field="'+k+'"]').value;
             return {dia:Number(row.dataset.day),ativo:row.querySelector('[data-field="ativo"]').checked,abertura:parseTime(val("abertura")),fechamento:parseTime(val("fechamento")),pausa_inicio:parseTime(val("pausa_inicio"),true),pausa_fim:parseTime(val("pausa_fim"),true)};
         });
-        const result=await api(prefix+"/admin/configuracao","PUT",{dias,nome:v("nome"),intervalo_minutos:Number(v("intervalo")),notificacoes_email:checked("notificacoes")});say(result.mensagem);
+        const result=await api(prefix+"/admin/configuracao","PUT",{dias,whatsapp:v("whatsapp-loja"),nome:v("nome"),intervalo_minutos:Number(v("intervalo")),notificacoes_email:checked("notificacoes")});say(result.mensagem);
     });
     bind("form-bloqueio",async()=>{
         await api(prefix+"/admin/bloqueios","POST",{barbeiro_id:v("barbeiro-bloqueio")||null,inicio:v("inicio")+":00-03:00",fim:v("fim")+":00-03:00",motivo:v("motivo")});
@@ -190,8 +257,18 @@ document.addEventListener("DOMContentLoaded",async()=>{
     async function loadBalances(){
         if(!v("cliente-compra"))throw new Error("Selecione o cliente.");
         const data=await api(prefix+"/admin/clientes/"+v("cliente-compra")+"/pacotes");clear("lista-saldos");
-        for(const p of data.pacotes)item("lista-saldos",p.nome,"Saldo "+p.saldo+"/"+p.quantidade+" • "+money(p.preco)+" • "+(p.expira_em?"Válido até "+fmt(p.expira_em):"Sem vencimento"));
+        for(const p of data.pacotes){
+            const label=p.recebimento?"Anular recebimento":"Registrar recebimento";
+            const actions=Number(p.preco)>0?[btn(label,async()=>{
+                if(!confirm(label+" de "+money(p.preco)+"?"))return;
+                if(p.recebimento)await api(prefix+"/admin/recebimentos/"+p.recebimento+"/anular","PATCH");
+                else await api(prefix+"/admin/recebimentos/pacote/"+p.id,"POST");
+                await loadBalances();say("Caixa atualizado.");
+            })]:[];
+            item("lista-saldos",p.nome,"Saldo "+p.saldo+"/"+p.quantidade+" • "+money(p.preco)+" • "+(p.expira_em?"Válido até "+fmt(p.expira_em):"Sem vencimento")+(p.recebimento?" · Recebido":""),actions);
+        }
     }
+    $("cliente-compra").addEventListener("change",()=>clear("lista-saldos"));
     click("saldo-cliente",loadBalances);
     bind("form-compra",async()=>{
         const user=v("cliente-compra"),pkg=v("pacote-compra");
@@ -199,7 +276,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
             if(!confirm("Registrar a aquisição manual deste pacote?"))return;
             pendingPurchase={user,pkg,key:crypto.randomUUID()};
         }
-        await api(prefix+"/admin/clientes/"+user+"/pacotes","POST",{pacote_id:pkg,chave:pendingPurchase.key});pendingPurchase=null;await loadBalances();say("Compra registrada.");
+        await api(prefix+"/admin/clientes/"+user+"/pacotes","POST",{pacote_id:pkg,chave:pendingPurchase.key,recebido:checked("compra-recebida")});pendingPurchase=null;$("compra-recebida").checked=false;await loadBalances();say("Compra registrada.");
     });
     bind("form-acesso",async()=>{
         await api(prefix+"/admin/acessos/"+v("cliente-acesso"),"PUT",{barbeiro_id:v("barbeiro-acesso"),ativo:true,pode_agendar:checked("pode-agendar"),pode_concluir:checked("pode-concluir")});

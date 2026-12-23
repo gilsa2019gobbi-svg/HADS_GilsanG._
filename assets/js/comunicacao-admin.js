@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    const card=document.createElement("article");card.className="com-card";
    const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("p"),state=document.createElement("p");
    name.textContent=item.nome||"Cliente";
-   meta.textContent=(item.servico||"Serviço")+" · "+moneyDate(item.data_desejada)+" · "+(item.barbeiro||"qualquer profissional");
+   meta.textContent=(item.servico||"Serviço")+" · "+moneyDate(item.data_desejada.slice(0,10)+"T12:00:00-03:00")+" · "+(item.barbeiro||"qualquer profissional");
    state.textContent=waitStatus(item.status)+(item.vaga_data_hora?" · "+moneyDateTime(item.vaga_data_hora):"");
    info.append(name,meta,state);card.append(info);
    if(item.status==="avisado"&&item.whatsapp){

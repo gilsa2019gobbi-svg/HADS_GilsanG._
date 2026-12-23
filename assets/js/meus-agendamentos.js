@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if(!rows.length){const p=document.createElement("p");p.textContent="Suas atualizações de agendamento aparecerão aqui.";avisos.append(p);return;}
             for(const item of rows.slice(0,8)) {
                 const card=document.createElement("article");card.className="area-notice";
-                const title=document.createElement("strong");title.textContent=item.status==="cancelado"?"Agendamento cancelado":item.status==="concluido"?"Atendimento concluído":"Agendamento confirmado";
+                const title=document.createElement("strong");title.textContent=item.status==="falta"?"Não compareceu":item.status==="cancelado"?"Agendamento cancelado":item.status==="concluido"?"Atendimento concluído":"Agendamento confirmado";
                 const detail=document.createElement("p");detail.textContent=item.servico+" · "+formatarData(item.data_hora)+" · "+item.barbeiro;
                 card.append(title,detail);
                 if(item.status==="agendado")card.append(criarLink("Ver horário","#lista-agendamentos"));
@@ -251,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const nomesStatus = {
             agendado: "Agendado",
-            cancelado: "Cancelado",
+            cancelado: "Cancelado", falta: "Não compareceu",
             concluido: "Concluído",
             "concluído": "Concluído"
         };
@@ -270,7 +270,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const preco = document.createElement("p");
         preco.className = "preco-agendamento mt-3 mb-0";
-        preco.textContent = formatarPreco(agendamento.preco);
+        preco.textContent = agendamento.pacote ? "1 crédito utilizado · "+agendamento.pacote : formatarPreco(agendamento.preco);
 
         // ----- FIM - PRECO -----
 

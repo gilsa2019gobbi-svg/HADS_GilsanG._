@@ -5,8 +5,8 @@
 <title>Gestão | Barbearia Bilhalva</title>
     <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="./assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="./assets/css/gestao-v11.css">
-<script src="./assets/js/gestao-v11.js" defer></script>
+<link rel="stylesheet" href="./assets/css/gestao-v11.css?v=agenda-13">
+<script src="./assets/js/gestao-v11.js?v=agenda-13" defer></script>
     <!-- ----- INICIO - PWA BILHALVA ----- -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#090909">
@@ -31,6 +31,20 @@
 </nav>
 <section id="agenda" class="panel">
 <h1>Agenda do dia</h1>
+<div class="ag-tools"><label>Data da agenda<input id="data-agenda" type="date" class="form-control" required></label>
+<details id="manual"><summary>＋ Novo agendamento</summary>
+<form id="form-manual" class="form-grid">
+<label>Buscar cliente<input id="busca-manual" class="form-control" minlength="2" autocomplete="off"></label>
+<button type="button" id="buscar-manual" class="btn btn-outline-secondary">Buscar</button>
+<label>Cliente<select id="cliente-manual" required class="form-select"></select></label>
+<label>Barbeiro<select id="barbeiro-manual" required class="form-select"></select></label>
+<label>Serviço<select id="servico-manual" required class="form-select"></select></label>
+<label>Horário<select id="horario-manual" required class="form-select"></select></label>
+<button class="btn btn-main" type="submit">Agendar</button>
+</form></details></div>
+<div id="ag-resumo" aria-label="Resumo do dia"></div>
+<p id="ag-aviso" role="status" hidden></p>
+<div id="lista-agenda"></div>
 <div class="border rounded p-3 mt-3 mb-3" data-push-settings hidden>
 <h2 class="h5">Notificações no celular</h2>
 <p class="small text-muted">Receba avisos da sua agenda mesmo com o aplicativo fechado, em dispositivos compatíveis. O som e a vibração dependem do celular.</p>
@@ -46,23 +60,12 @@
 </div>
 <p class="small mt-2 mb-0" data-push-status role="status" aria-live="polite"></p>
 </div>
-<label for="data-agenda">Data</label><input id="data-agenda" type="date" class="form-control mb-3">
-<button id="atualizar-agenda" type="button" class="btn btn-outline-secondary mb-3">Atualizar agenda</button>
-<div id="lista-agenda"></div>
-<details id="manual"><summary>Novo agendamento manual</summary>
-<form id="form-manual" class="form-grid">
-<label>Buscar cliente<input id="busca-manual" class="form-control" minlength="2" autocomplete="off"></label>
-<button type="button" id="buscar-manual" class="btn btn-outline-secondary">Buscar</button>
-<label>Cliente<select id="cliente-manual" required class="form-select"></select></label>
-<label>Barbeiro<select id="barbeiro-manual" required class="form-select"></select></label>
-<label>Serviço<select id="servico-manual" required class="form-select"></select></label>
-<label>Horário<select id="horario-manual" required class="form-select"></select></label>
-<button class="btn btn-main" type="submit">Agendar</button>
-</form></details>
+
 </section>
 <section id="config" class="panel" hidden>
 <h1>Configurações e horários</h1><p>As mudanças afetam novas reservas. Reservas existentes permanecem.</p>
 <form id="form-config">
+<label>WhatsApp de atendimento<input id="whatsapp-loja" class="form-control" type="tel" maxlength="24" placeholder="DDD + número"><small>Deixe em branco para ocultar o botão de contato.</small></label>
 <label>Nome da barbearia<input id="nome" maxlength="100" required class="form-control"></label>
 <label>Intervalo de horários<select id="intervalo" class="form-select"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option></select></label>
 <div id="dias"></div>
@@ -96,6 +99,7 @@
 <label>Buscar cliente<input id="busca-compra" class="form-control" minlength="2" autocomplete="off"></label>
 <button type="button" id="buscar-compra" class="btn btn-outline-secondary">Buscar</button>
 <label>Cliente<select id="cliente-compra" required class="form-select"></select></label>
+<label><input id="compra-recebida" type="checkbox"> Pagamento integral recebido</label>
 <label>Pacote<select id="pacote-compra" required class="form-select"></select></label>
 <button class="btn btn-main">Registrar compra</button>
 <button id="saldo-cliente" type="button" class="btn btn-outline-secondary">Ver saldos do cliente</button>
@@ -109,7 +113,7 @@
 <label>Conta<select id="cliente-acesso" required class="form-select"></select></label>
 <label>Barbeiro<select id="barbeiro-acesso" required class="form-select"></select></label>
 <label><input type="checkbox" id="pode-agendar"> Criar e cancelar agendamentos</label>
-<label><input type="checkbox" id="pode-concluir"> Concluir atendimentos e utilizar pacotes</label>
+<label><input type="checkbox" id="pode-concluir"> Corrigir presença e faltas</label>
 <button class="btn btn-main">Salvar acesso</button>
 </form><div id="lista-acessos"></div>
 </section>

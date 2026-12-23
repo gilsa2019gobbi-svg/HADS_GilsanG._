@@ -131,7 +131,9 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
     if(type==="lembrete"&&at<=new Date())continue;
     await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
      SELECT d.id,d.usuario_id,$1,$3,$4,$2,$5 FROM public.push_dispositivos d ${JOINS}
-     WHERE ((${ROLE} AND d.${kinds[type]}) OR (d.usuario_id=$6 AND d.cliente_${kinds[type]})) ON CONFLICT DO NOTHING`,[id,a.barbeiro_id,type,a.data_hora,at,a.usuario_id]);
+     WHERE ((${ROLE} AND d.${kinds[type]}) OR (d.usuario_id=$6 AND d.cliente_${kinds[type]})) ON CONFLICT(dispositivo_id,agendamento_id,tipo)
+     DO UPDATE SET estado='pendente',data_hora=excluded.data_hora,barbeiro_id=excluded.barbeiro_id,enviar_em=excluded.enviar_em,tentativas=0,processamento_em=NULL
+     WHERE push_fila.data_hora<>excluded.data_hora OR push_fila.barbeiro_id<>excluded.barbeiro_id`,[id,a.barbeiro_id,type,a.data_hora,at,a.usuario_id]);
    }
    void tick();
   }catch(e){console.error("Fila Web Push:",e.code||e.name);}
@@ -142,7 +144,7 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
    const {rows:[a]}=await pool.query("SELECT id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1",[appointmentId]);
    if(!a||a.status!=="cancelado"||+new Date(a.data_hora)!==+new Date(date)||new Date(date)<=new Date())return;
    await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
-    SELECT d.id,d.usuario_id,$1,'novo',$2,$3,now() FROM public.push_dispositivos d
+    SELECT d.id,d.usuario_id,$1,'vaga_lista',$2,$3,now() FROM public.push_dispositivos d
     JOIN public.usuarios u ON u.id=d.usuario_id AND u.sessao_versao=d.sessao_versao
     WHERE d.usuario_id=$4 AND d.cliente_novos ON CONFLICT DO NOTHING`,[appointmentId,date,a.barbeiro_id,user]);
    void tick();
@@ -160,10 +162,12 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
     const settle=(state,retry=false)=>pool.query(`UPDATE public.push_fila SET estado=$2,processamento_em=NULL,enviar_em=CASE WHEN $3 THEN now()+interval '30 seconds' ELSE enviar_em END WHERE id=$1 AND estado='processando'`,[j.id,state,retry]);
     try{
      const {rows:[d]}=await pool.query(`SELECT d.endpoint,d.p256dh,d.auth,a.status,a.data_hora,a.barbeiro_id,a.usuario_id AS dono_agendamento,
-      CASE WHEN (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='novo' AND a.status='cancelado' AND a.usuario_id<>d.usuario_id AND d.cliente_novos) THEN 'cliente' ELSE 'equipe' END AS canal
+      CASE WHEN (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='vaga_lista' AND d.cliente_novos) THEN 'cliente' ELSE 'equipe' END AS canal
       FROM public.push_dispositivos d ${JOINS} JOIN public.agendamentos a ON a.id=$3
-      WHERE d.id=$1 AND d.usuario_id=$4 AND ((${ROLE} AND d.${kinds[j.tipo]}) OR (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='novo' AND a.status='cancelado' AND a.usuario_id<>d.usuario_id AND d.cliente_novos))`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id,j.tipo]);
-     const isWaitlist=j.tipo==="novo"&&d?.status==="cancelado"&&String(d.dono_agendamento)!==String(j.usuario_id);
+      WHERE d.id=$1 AND d.usuario_id=$4 AND ($5::text<>'vaga_lista' OR (d.cliente_novos AND EXISTS(
+       SELECT FROM public.bilhalva_lista_espera w WHERE w.usuario_id=d.usuario_id AND w.vaga_agendamento_id=a.id AND w.status='avisado' AND w.oferta_expira_em>now())))
+      AND ((${ROLE} AND d.${kinds[j.tipo]}) OR (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='vaga_lista' AND d.cliente_novos))`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id,j.tipo]);
+     const isWaitlist=j.tipo==="vaga_lista";
      if(!d||!validEndpoint(d.endpoint)||String(d.barbeiro_id)!==String(j.barbeiro_id)||+new Date(d.data_hora)!==+new Date(j.data_hora)||
       (j.tipo==="cancelamento"||isWaitlist?d.status!=="cancelado"||+new Date(d.data_hora)<=Date.now():d.status!=="agendado"||+new Date(d.data_hora)<=Date.now())||
       Date.now()-new Date(j.enviar_em)>10*60000){await settle("ignorado");return;}
