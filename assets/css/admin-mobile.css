@@ -1,0 +1,60 @@
+/* ----- INICIO - PAINEL ADMINISTRATIVO MOBILE ----- */
+.admin-mobile-header, .admin-mobile-nav, .admin-mobile-backdrop, .admin-mobile-close { display: none; }
+@media (max-width: 768px) {
+    body.v11-integrated { --mobile-header: 60px; --mobile-nav: 68px; background: #f6f5f1; }
+    body.admin-mobile-open { overflow: hidden; }
+    .admin-mobile-ready .admin-mobile-header { position: fixed; inset: 0 0 auto; z-index: 1020; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: env(safe-area-inset-top, 0px) 12px 0; height: calc(var(--mobile-header) + env(safe-area-inset-top, 0px)); background: #191919; color: #fff; }
+    .admin-mobile-header strong { text-align: center; font-size: clamp(15px, 4.1vw, 20px); line-height: 1.2; }
+    .admin-mobile-header strong span { color: var(--laranja); }
+    .admin-mobile-header button, .admin-mobile-close { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; font-size: 23px; color: #fff; background: transparent; border: 0; border-radius: 10px; padding: 0; }
+    .admin-mobile-header button:disabled { opacity: .45; }
+    .admin-mobile-header button:focus-visible, .admin-mobile-close:focus-visible, .admin-mobile-nav button:focus-visible { outline: 2px solid var(--laranja); outline-offset: -3px; }
+    .admin-mobile-ready .sidebar { position: fixed; inset: 0 auto 0 0; width: min(320px, 88vw); height: 100dvh; max-height: 100%; z-index: 1040; padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+    .admin-mobile-open .sidebar { transform: translateX(0); visibility: visible; }
+    .admin-mobile-close { margin: 0 0 4px auto; }
+    .v11-integrated .sidebar .logo { font-size: 21px; text-align: left; margin: 0 6px 22px; }
+    .v11-integrated .sidebar a { min-height: 44px; padding: 11px 12px; }
+    .admin-mobile-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; background: #0009; z-index: 1030; }
+    .admin-mobile-nav:not([hidden]) { position: fixed; z-index: 1020; inset: auto 0 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); height: calc(var(--mobile-nav) + env(safe-area-inset-bottom, 0px)); padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #e5e2da; box-shadow: 0 -5px 24px #0000000d; }
+    .admin-mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; border: 0; background: transparent; color: #626262; font-size: 11px; font-weight: 600; border-radius: 12px; }
+    .admin-mobile-nav button i { display: grid; place-items: center; font-size: 21px; width: 44px; height: 29px; border-radius: 10px; }
+    .admin-mobile-nav button[aria-current="page"] { color: #191919; font-weight: 700; }
+    .admin-mobile-nav button[aria-current="page"] i { background: var(--laranja); color: #191919; }
+    .admin-mobile-ready .conteudo { width: 100%; min-width: 0; margin: 0; padding: calc(var(--mobile-header) + env(safe-area-inset-top, 0px) + 14px) 14px calc(var(--mobile-nav) + env(safe-area-inset-bottom, 0px) + 20px); }
+    .v11-integrated .topo { padding: 12px 14px; margin: 0 0 16px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px; border-radius: 12px; background: #fff; }
+    .v11-integrated .topo h4 { font-size: 14px; margin: 0 !important; font-weight: 600; }
+    .v11-integrated .topo small { display: none; }
+    .v11-integrated .topo > div:last-child { display: flex; align-items: center; font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+    .v11-integrated .painel-secao > h3, .v11-integrated .painel-secao > div > h3, .v11-integrated .v11-section h1 { font-size: 21px; font-weight: 700; line-height: 1.3; margin-bottom: 12px !important; }
+    #dashboard > .row { --bs-gutter-x: 10px; --bs-gutter-y: 10px; }
+    #dashboard > .row > div { width: 50%; }
+    #dashboard .card-resumo { display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: center; gap: 5px 9px; padding: 12px; min-height: 92px; border: 1px solid #efede6; box-shadow: none; }
+    #dashboard .card-resumo i { font-size: 19px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: #fff5bf; color: #806400; }
+    #dashboard .card-resumo h3 { font-size: 23px; margin: 0; line-height: 1.2; }
+    #dashboard .card-resumo p { grid-column: 1/-1; font-size: 12px; color: #616161; line-height: 1.3; }
+    #dashboard > h4 { margin-top: 22px !important; font-size: 18px; font-weight: 700; }
+    .v11-integrated .tabela-container { padding: 12px; margin-top: 12px; box-shadow: none; border-radius: 12px; }
+    .v11-integrated .tabela-container.table-responsive { background: transparent; padding: 0; }
+    .v11-integrated .admin-mobile-table { display: block; width: 100%; margin: 0; }
+    .v11-integrated .admin-mobile-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .v11-integrated .admin-mobile-table tbody { display: grid; gap: 10px; }
+    .v11-integrated .admin-mobile-table tbody tr { display: grid; background: #fff; border-radius: 12px; border: 1px solid #e9e6dd; padding: 8px 12px; }
+    .v11-integrated .admin-mobile-table tbody td { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 3px 14px; padding: 7px 0; border-bottom: 1px solid #f0eee9; overflow-wrap: anywhere; min-width: 0; text-align: start; background: transparent; box-shadow: none; }
+    .v11-integrated .admin-mobile-table tbody td:last-child { border-bottom: 0; }
+    .v11-integrated .admin-mobile-table td[data-mobile-label]::before { content: attr(data-mobile-label); color: #666; font-size: 12px; font-weight: 600; }
+    .v11-integrated .admin-mobile-table td[colspan] { justify-content: center; text-align: center; }
+    .v11-integrated .admin-mobile-table td .btn { white-space: normal; max-width: 100%; }
+    .v11-integrated .btn, .v11-integrated .form-control, .v11-integrated .form-select { min-height: 44px; }
+    .v11-integrated .form-control, .v11-integrated .form-select { font-size: 16px; min-width: 0; }
+    .v11-integrated .modal-dialog { margin: 12px; }
+    .v11-integrated .v11-root .form-grid { grid-template-columns: 1fr; }
+    .v11-integrated .v11-root .dia { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .v11-integrated .v11-root .v11-section { padding: 14px; }
+    .v11-integrated .v11-root .item { padding: 12px; }
+    .v11-integrated .v11-root .actions { gap: 6px; }
+    .v11-integrated .painel-secao { scroll-margin-top: calc(var(--mobile-header) + 14px); min-width: 0; }
+}
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+    .v11-integrated .sidebar { transition: none; }
+}
+/* ----- FIM - PAINEL ADMINISTRATIVO MOBILE ----- */
