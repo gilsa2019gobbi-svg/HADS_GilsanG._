@@ -215,9 +215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 await atualizarHorarios();
 
             } else if (resposta.status === 401) {
-                mostrarMensagem(
-                    "Você precisa fazer login no site antes de agendar."
-                );
+                window.location.replace("/index.html?agendar=1");
 
             } else {
                 mostrarMensagem(

@@ -73,6 +73,25 @@ document.addEventListener("DOMContentLoaded", function () {
 
             formulario.reset();
 
+            // ----- INICIO - ENTRAR APOS CADASTRO PARA AGENDAMENTO -----
+            if (window.location.search === "?agendar=1") {
+                const cadastro = document.getElementById("modalCad");
+                const entrada = document.getElementById("modalEntrar");
+                document.getElementById("loginEmail").value = email;
+                document.getElementById("mensagemLogin").textContent =
+                    "Conta criada! Entre para agendar seu horário.";
+                document.getElementById("mensagemLogin").className = "mt-3 text-success";
+                const modalCadastro = bootstrap.Modal.getInstance(cadastro);
+                const abrirEntrada = () => bootstrap.Modal.getOrCreateInstance(entrada).show();
+                if (modalCadastro && cadastro.classList.contains("show")) {
+                    cadastro.addEventListener("hidden.bs.modal", abrirEntrada, { once: true });
+                    modalCadastro.hide();
+                } else {
+                    abrirEntrada();
+                }
+            }
+            // ----- FIM - ENTRAR APOS CADASTRO PARA AGENDAMENTO -----
+
             // FIM - CADASTRO REALIZADO
 
         } catch (erro) {

@@ -62,6 +62,12 @@ const pastaFrontend = path.resolve(__dirname, "..");
 // CSP em modo de relatório durante a migração dos scripts inline.
 // Os demais cabeçalhos do Helmet já são aplicados às páginas e à API.
 app.use(helmet({ contentSecurityPolicy: { reportOnly: true } }));
+// ----- INICIO - EXIGIR LOGIN ANTES DO AGENDAMENTO -----
+app.get("/agendamento.html", (req, res, next) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    return autenticar(req, res, next, () => res.redirect(302, "/index.html?agendar=1"));
+});
+// ----- FIM - EXIGIR LOGIN ANTES DO AGENDAMENTO -----
 mountPublicFrontend(app, express, pastaFrontend);
 
 // ----- FIM - FRONTEND DO MSBARBEARIAS -----
@@ -262,14 +268,16 @@ function obterCookies(req) {
 
 // ----- INICIO - VALIDAR SESSAO -----
 
-async function autenticar(req, res, next) {
+async function autenticar(req, res, next, aoNegar = null) {
+
+    const negar = mensagem => typeof aoNegar === "function"
+        ? aoNegar()
+        : res.status(401).json({ mensagem });
 
     const token = obterCookies(req)[COOKIE_NAME];
 
     if (!token) {
-        return res.status(401).json({
-            mensagem: "Usuário não autenticado."
-        });
+        return negar("Usuário não autenticado.");
     }
 
     let usuarioToken;
@@ -279,18 +287,14 @@ async function autenticar(req, res, next) {
             algorithms: ["HS256"]
         });
     } catch (erro) {
-        return res.status(401).json({
-            mensagem: "Sessão inválida ou expirada."
-        });
+        return negar("Sessão inválida ou expirada.");
     }
 
     if (
         !usuarioToken.id ||
         !Number.isInteger(usuarioToken.sessao_versao)
     ) {
-        return res.status(401).json({
-            mensagem: "Sessão desatualizada. Entre novamente."
-        });
+        return negar("Sessão desatualizada. Entre novamente.");
     }
 
     try {
@@ -306,9 +310,7 @@ async function autenticar(req, res, next) {
             resultado.rows.length === 0 ||
             resultado.rows[0].sessao_versao !== usuarioToken.sessao_versao
         ) {
-            return res.status(401).json({
-                mensagem: "Sessão encerrada. Entre novamente."
-            });
+            return negar("Sessão encerrada. Entre novamente.");
         }
 
         req.usuario = usuarioToken;

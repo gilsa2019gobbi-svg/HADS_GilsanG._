@@ -77,7 +77,7 @@ function mountPublicFrontend(app, express, root) {
         res.removeHeader("Content-Security-Policy-Report-Only");
         res.setHeader("Content-Security-Policy", policies.get(page));
         res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-        res.setHeader("Cache-Control", /^(admin|gestao-v11|meus-agendamentos|recuperar-senha|redefinir-senha)\.html$/.test(page) ? "private, no-store" : "no-cache");
+        res.setHeader("Cache-Control", /^(admin|gestao-v11|meus-agendamentos|agendamento|recuperar-senha|redefinir-senha)\.html$/.test(page) ? "private, no-store" : "no-cache");
         return res.sendFile(file);
     });
 }

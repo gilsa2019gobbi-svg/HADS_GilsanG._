@@ -113,6 +113,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (!formLogin) return;
 
+    // ----- INICIO - ACESSO PARA AGENDAMENTO -----
+    const agendamentoPendente = window.location.search === "?agendar=1";
+    if (agendamentoPendente) {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("modalEntrar")).show();
+    }
+    // ----- FIM - ACESSO PARA AGENDAMENTO -----
+
     formLogin.addEventListener("submit", async function (event) {
         event.preventDefault();
 
@@ -163,6 +170,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // INICIO - LOGIN DO CLIENTE
 
+            if (agendamentoPendente) {
+                window.location.replace("/agendamento.html");
+                return;
+            }
+
             await atualizarMenuUsuario();
 
             const modalElemento = document.getElementById("modalEntrar");
@@ -201,6 +213,7 @@ document.addEventListener("DOMContentLoaded", function () {
 (() => {
     "use strict";
     const key = "bilhalva:intro:v1";
+    if (location.search === "?agendar=1") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
         document.hidden) return;
     const connection = navigator.connection;
@@ -1225,6 +1238,13 @@ document.addEventListener("DOMContentLoaded", function () {
                             Acessar Painel
                         </h2>
 
+                        <div class="mb-3">
+                            <p class="mb-2">Já tem conta? Entre com seu e-mail e senha.</p>
+                            <button type="button" class="btn btn-outline-dark w-100" data-bs-toggle="modal" data-bs-target="#modalCad">
+                                Ainda não tenho conta — Criar conta
+                            </button>
+                        </div>
+
                         <!-- INICIO FORMULÁRIO LOGIN -->
                         <form id="formLogin">
 
@@ -1346,6 +1366,12 @@ document.addEventListener("DOMContentLoaded", function () {
                         <h2 class="mb-3 h4" id="tituloModalCad">
                             Faça seu cadastro
                         </h2>
+
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-outline-dark w-100" data-bs-toggle="modal" data-bs-target="#modalEntrar">
+                                Já tenho conta — Entrar
+                            </button>
+                        </div>
 
                         <!-- INICIO FORMULÁRIO CADASTRO -->
                         <form id="formCadastro">
@@ -1502,7 +1528,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
 <!-- INICIO - SCRIPT DE CADASTRO -->
-<script defer src="./assets/js/cadastro.js"></script>
+<script defer src="./assets/js/cadastro.js?v=agendar-1"></script>
 <!-- FIM - SCRIPT DE CADASTRO -->
 
 
