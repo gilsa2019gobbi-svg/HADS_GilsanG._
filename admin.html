@@ -178,6 +178,7 @@
 
     <link rel="stylesheet" href="./assets/css/gestao-v11.css">
     <link rel="stylesheet" href="./assets/css/relatorios.css">
+    <link rel="stylesheet" href="./assets/css/admin-mobile.css?v=1">
     <!-- ----- INICIO - PWA BILHALVA ----- -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#090909">
@@ -196,8 +197,9 @@
     <!-- INICIO - MENU LATERAL -->
     <!-- ========================================== -->
 
-    <aside class="sidebar">
+    <aside class="sidebar" id="admin-sidebar" aria-label="Menu administrativo">
 
+        <button type="button" class="admin-mobile-close" aria-label="Fechar menu"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         <div class="logo">
             Barbearia <span>Bilhalva</span>
         </div>
@@ -313,6 +315,21 @@
     <!-- ========================================== -->
     <!-- INICIO - CONTEUDO PRINCIPAL -->
     <!-- ========================================== -->
+
+    <!-- ----- INICIO - NAVEGACAO MOBILE ----- -->
+    <header class="admin-mobile-header">
+        <button type="button" class="admin-mobile-menu" aria-label="Abrir menu" aria-controls="admin-sidebar" aria-expanded="false" disabled><i class="bi bi-list" aria-hidden="true"></i></button>
+        <strong>Barbearia <span>Bilhalva</span></strong>
+        <button type="button" class="admin-mobile-notify" data-mobile-section="config" aria-label="Configurar notificações" disabled><i class="bi bi-bell" aria-hidden="true"></i></button>
+    </header>
+    <div class="admin-mobile-backdrop" hidden></div>
+    <nav class="admin-mobile-nav" aria-label="Atalhos administrativos" hidden>
+        <button type="button" data-mobile-section="dashboard" aria-current="page"><i class="bi bi-house-door" aria-hidden="true"></i><span>Início</span></button>
+        <button type="button" data-mobile-section="agenda"><i class="bi bi-calendar-week" aria-hidden="true"></i><span>Agenda</span></button>
+        <button type="button" data-mobile-section="clientes"><i class="bi bi-people" aria-hidden="true"></i><span>Clientes</span></button>
+        <button type="button" class="admin-mobile-more" aria-controls="admin-sidebar" aria-expanded="false"><i class="bi bi-grid" aria-hidden="true"></i><span>Mais</span></button>
+    </nav>
+    <!-- ----- FIM - NAVEGACAO MOBILE ----- -->
 
     <main class="conteudo">
 
@@ -1517,6 +1534,7 @@
     <script src="./assets/js/admin.js?v=bilhalva-2"></script>
     <script src="./assets/js/gestao-v11.js"></script>
     <script src="./assets/js/relatorios.js"></script>
+    <script src="./assets/js/admin-mobile.js?v=1"></script>
     <!-- FIM - JAVASCRIPT -->
 
 </body>
