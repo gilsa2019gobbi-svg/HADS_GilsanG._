@@ -4,9 +4,8 @@ const { validDate } = require("./domain");
 // ----- INICIO - CONSULTA DE RELATORIO DIARIO -----
 // Os valores por pacote representam a parcela proporcional do pacote utilizado,
 // nao um novo recebimento em dinheiro no dia do atendimento.
-const RELATORIO_SQL = `
-WITH atendimentos_dia AS (
-    SELECT a.id,
+const BASE = `
+    SELECT a.id, a.data_hora, a.status,
            a.barbeiro_id,
            s.nome AS nome_servico,
            (uso.pacote_cliente_id IS NOT NULL) AS usa_pacote,
@@ -29,6 +28,10 @@ WITH atendimentos_dia AS (
         LIMIT 1
     ) uso ON TRUE
     LEFT JOIN public.pacotes_clientes pc ON pc.id = uso.pacote_cliente_id
+`;
+const RELATORIO_SQL = `
+WITH atendimentos_dia AS (
+${BASE}
     WHERE a.status = 'concluido'
       AND a.data_hora >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo')
       AND a.data_hora < (($1::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')
@@ -95,6 +98,7 @@ function consolidarRelatorio(data, registros) {
 }
 
 function mountReports(app, { pool, autenticar, verificarAdmin }) {
+    require("./period").mountPeriod(app, {pool, autenticar, verificarAdmin, BASE, centavos});
     // ----- INICIO - API ADMINISTRATIVA DE RELATORIOS -----
     app.get("/api/admin/relatorios/diario", autenticar, verificarAdmin, async (req, res) => {
         let data;
