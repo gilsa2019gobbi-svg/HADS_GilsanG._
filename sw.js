@@ -35,7 +35,7 @@ self.addEventListener("push",event=>{
     const title=typeof data.title==="string"?data.title.slice(0,100):"Barbearia Bilhalva";
     const body=typeof data.body==="string"?data.body.slice(0,200):"Abra a agenda para conferir.";
     event.waitUntil(self.registration.showNotification(title,{
-        body,icon:"/assets/img/pwa/icon-192.png",badge:"/assets/img/pwa/icon-192.png",
+        body,icon:"/assets/img/pwa/icon-192.png",badge:"/assets/img/pwa/notification-badge-v1.png",
         vibrate:[180,100,180],data:{url:data.url==="/meus-agendamentos.html"?"/meus-agendamentos.html":"/gestao-v11.html"}
     }));
 });
