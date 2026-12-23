@@ -1,49 +1,24 @@
-#relatorios { --gold:#f8d313; color:#191919; max-width:1000px; margin:auto; overflow-wrap:anywhere }
-#relatorios .rp-row, .rp-goal form { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
-#relatorios h3, #relatorios h4 { margin:0; font-weight:750; letter-spacing:-.025em }
-#relatorios h4 { font-size:1.08rem; margin-bottom:12px }
-#relatorios button, #relatorios input { color:#191919; border:1px solid #ddd; border-radius:11px; padding:8px 12px; min-height:44px; background:white; font-weight:600; font-size: .9rem }
-#relatorios input { display:block; width:100%; margin-top:4px; min-width:0; font-size:1rem }
-#relatorios label { font-size:.82rem; flex:1 1 123px; min-width:0 }
-#relatorios button:focus-visible,#relatorios input:focus-visible {outline:3px solid #a78400;outline-offset:2px}
-#relatorios button:disabled {opacity:.55}
-#rp-periods { display:grid; grid-template-columns: .8fr 1.35fr .9fr .8fr 1.4fr; padding:4px; background:#eaeaea; border-radius:14px; margin:18px 0 12px }
-#rp-periods button { padding:3px; background:transparent; border:none; font-size:clamp(.76rem,3.4vw,.95rem) }
-#rp-periods button[aria-pressed=true],#relatorios .rp-goal button { background:var(--gold) }
-#relatorios .rp-filter,.rp-goal form {align-items:end; margin-bottom:16px}
-#relatorios .rp-filter button {background:#191919;color:white;flex:1 0 90px}
-#relatorio-resultado {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-#relatorios [hidden] {display:none!important}
-.rp-box,.rp-hero { padding:clamp(14px,3vw,24px); border-radius:18px; background:white; border:1px solid #e7e6e2; break-inside:avoid }
-#relatorios small {display:block;color:#555; font-size:.86rem; line-height:1.5}
-#relatorios .rp-hero {background:#191919;color:white;border-color:#191919}
-#relatorios .rp-hero small {color:#dadada}
-.rp-hero>small:first-child {margin-bottom:16px}
-.rp-hero>strong {display:block; font-size:clamp(1.85rem,7vw,2.65rem);letter-spacing:-.035em}
-.rp-forecast { margin-top:16px; border-top:1px solid #494949; padding-top:14px }
-.rp-forecast strong { display:block;color:var(--gold);font-size:1.5rem }
-.rp-hero .rp-row { margin-top:12px; font-size:.93rem }
-.rp-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.rp-grid strong {display:block;font-size:1.21rem;margin-top:5px}
-#relatorios summary {font-weight:600;padding:8px 0;cursor:pointer}
-#relatorios .rp-person {padding:10px 0;border-top:1px solid #eee}
-.rp-box .rp-row {margin:5px 0}
-.rp-goal progress {width:100%;accent-color:#ba9400;height:12px}
-.rp-chart {height:125px;display:flex;align-items:end;gap:3px;margin:16px 0 4px;border-bottom:1px solid #ccc}
-.rp-bar {flex:1;display:flex;height:100%;align-items:end}
-.rp-bar span {width:100%;background:#252525;border-radius:4px 4px 0 0}
-.rp-bar:hover span {background:var(--gold)}
-@media(max-width:650px) {
-    .rp-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-    #relatorios #rp-print {font-size:.8rem;padding:6px 9px}
-    #relatorios h3 {font-size:1.35rem}
-    .rp-grid strong {font-size:1.08rem}
+/* ----- INICIO - ESTILOS DO RELATORIO DO PAINEL ----- */
+/* Reutiliza as variaveis, cores e componentes do dashboard original. */
+#relatorios .relatorio-resumo{padding:20px;}
+#relatorios .relatorio-resumo h3{font-size:clamp(1.25rem,2vw,1.65rem);overflow-wrap:anywhere;}
+#relatorios .relatorio-resumo p{font-size:.9rem;line-height:1.3;}
+#relatorios .relatorio-resumo i{font-size:1.55rem;color:#806400;}
+#relatorios .relatorio-item{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));align-items:center;gap:14px;padding:16px 0;border-top:1px solid #e6e8eb;}
+#relatorios .relatorio-item:first-child{border-top:0;}
+#relatorios .relatorio-nome{font-weight:700;min-width:0;overflow-wrap:anywhere;}
+#relatorios .relatorio-dado{display:flex;flex-direction:column;gap:2px;}
+#relatorios .relatorio-dado small{font-size:.76rem;color:#687481;}
+#relatorios .relatorio-dado strong{font-size:1.04rem;font-variant-numeric:tabular-nums;}
+#relatorios .relatorio-notas{font-size:.91rem;color:#425061;}
+#relatorios .btn-laranja{min-height:42px;}
+#relatorios [hidden]{display:none!important;}
+@media(max-width:640px){
+    #relatorios .relatorio-resumo{padding:15px;}
+    #relatorios .relatorio-resumo p{font-size:.82rem;}
+    #relatorios .relatorio-item{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;}
+    #relatorios .relatorio-nome{grid-column:1/-1;}
+    #relatorios .relatorio-dado strong{font-size:.99rem;}
+    #relatorios #relatorio-atualizar{width:100%;}
 }
-@media print {
-    body:has(#relatorios.ativa) :is(.sidebar,.topo,.admin-mobile-header,.admin-mobile-nav,#rp-print,#form-relatorio,.rp-goal form) {display:none!important}
-    body:has(#relatorios.ativa) main.conteudo {margin:0!important;padding:0!important;width:100%!important}
-    #relatorios.ativa {print-color-adjust:exact;-webkit-print-color-adjust:exact}
-    #relatorios.ativa::before {content:"Barbearia Bilhalva";font-weight:bold}
-    #relatorio-resultado {display:block}
-    #relatorio-resultado>* {margin:10px 0}
-}
+/* ----- FIM - ESTILOS DO RELATORIO DO PAINEL ----- */

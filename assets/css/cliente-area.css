@@ -1,0 +1,51 @@
+
+.area-cliente-overview {max-width:860px;margin:0 auto 34px;display:grid;gap:16px}
+.area-cliente-hero {background:#191919;color:#fff;border-radius:18px;padding:clamp(22px,5vw,36px);position:relative;overflow:hidden}
+.area-cliente-hero:after {content:"";position:absolute;width:170px;height:170px;right:-70px;top:-80px;border:1px solid rgba(248,211,19,.34);border-radius:50%;box-shadow:0 0 0 18px rgba(248,211,19,.04),0 0 0 38px rgba(248,211,19,.03)}
+.area-kicker {font-size:.69rem;font-weight:750;letter-spacing:.14em;color:#f8d313}
+.area-cliente-hero h2 {font-size:clamp(1.55rem,5vw,2rem);font-weight:750;margin:8px 0}
+.area-cliente-hero p {color:#d6d6d6;margin-bottom:18px}
+.area-cta,.area-next .btn-novo-agendamento {display:inline-flex;align-items:center;min-height:44px;border-radius:10px;padding:10px 15px;background:#f8d313;color:#191919;text-decoration:none;font-weight:700}
+.area-next,.area-notices {background:#fff;border:1px solid #e9e6dd;border-radius:16px;padding:clamp(16px,4vw,22px)}
+.area-next h2,.area-section-title h2 {font-size:1.12rem;font-weight:750;margin:0 0 12px}
+.area-next-service {display:block;font-size:1.25rem;margin:8px 0}
+.area-next p {color:#666;margin:0 0 8px}
+.area-next-actions {display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.area-section-title {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.area-section-title h2 {margin:0}
+.area-section-title a {color:#655500;font-weight:650}
+.area-notice {border-top:1px solid #eee;padding:12px 0}
+.area-notice:first-of-type {margin-top:6px}
+.area-notice p {color:#666;margin:4px 0;font-size:.92rem}
+.area-notice a {font-size:.88rem;color:#655500;font-weight:650}
+.area-waitlist {background:#fff;border:1px solid #e9e6dd;border-radius:16px;padding:clamp(16px,4vw,22px)}
+.area-waitlist-intro {color:#666;font-size:.92rem;margin:8px 0 12px}
+.area-wait-card {border-top:1px solid #eee;padding:13px 0}
+.area-wait-card:first-child {border-top:0}
+.area-wait-card strong {display:block}
+.area-wait-card p {color:#666;font-size:.9rem;margin:4px 0}
+.area-wait-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.area-wait-actions button {min-height:40px;border:1px solid #191919;border-radius:9px;padding:8px 12px;background:#fff;color:#191919;font-weight:650}
+.area-wait-actions button:first-child {background:#f8d313;border-color:#f8d313}
+.area-wait-actions button:disabled {opacity:.65}
+.push-settings>summary,.card-agendamento#meus-pacotes>summary {cursor:pointer}
+.reagendar-dialog {width:min(520px,calc(100vw - 28px));border:0;border-radius:18px;padding:22px;box-shadow:0 20px 80px #0004}
+.reagendar-dialog::backdrop {background:#0009}
+.reagendar-dialog h2 {font-size:1.35rem;font-weight:750}
+.reagendar-dialog p {color:#666}
+.reagendar-dialog label {display:block;font-weight:650;margin:12px 0 5px}
+.reagendar-dialog input {display:block;width:100%;min-height:48px;padding:8px;border:1px solid #ccc;border-radius:10px}
+.reagendar-actions {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}
+.reagendar-actions button {min-height:44px;border:1px solid #191919;border-radius:10px;padding:8px 13px;background:#fff;color:#191919}
+.reagendar-actions button[type=submit] {background:#f8d313;border-color:#f8d313;font-weight:700}
+.area-bottom-nav {display:none}
+@media(max-width:650px) {
+ .pagina-agendamentos {padding:25px 0 calc(100px + env(safe-area-inset-bottom,0px))}
+ .pagina-agendamentos>.container>.text-center {margin-bottom:22px!important;text-align:left!important}
+ .titulo-agendamentos {font-size:29px}
+ .subtitulo-agendamentos {line-height:1.5}
+ .area-cliente-overview {gap:12px;margin-bottom:24px}
+ .area-bottom-nav {display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:1030;left:0;right:0;bottom:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));background:#191919;border-top:1px solid #333;box-shadow:0 -6px 24px #0002}
+ .area-bottom-nav a {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;text-decoration:none;font-size:21px;line-height:1.15}
+ .area-bottom-nav span {font-size:10px}
+}

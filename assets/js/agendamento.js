@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const selectHorario = document.getElementById("horario");
     const mensagem = document.getElementById("mensagem-agendamento");
     const botao = document.getElementById("btn-confirmar");
+    const entrarEspera = document.getElementById("entrar-lista-espera");
+    const statusEspera = document.getElementById("lista-espera-status");
 
     let servicos = [];
     let horariosOcupados = [];
@@ -129,6 +131,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         controladorHorarios?.abort();
         controladorHorarios=null;
         carregandoHorarios=false;
+        entrarEspera.hidden=true;
+        entrarEspera.disabled=false;
+        entrarEspera.textContent="Avise-me se abrir um horário";
+        statusEspera.hidden=true;
+        statusEspera.textContent="";
         selectHorario.innerHTML='<option value="">Escolha serviço, barbeiro e data</option>';
         botao.disabled=true;
         if(!selectBarbeiro.value||!selectServico.value||!inputData.value)return;
@@ -147,7 +154,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const option=document.createElement("option");
                 option.value=item.data_hora;option.textContent=item.horario;selectHorario.appendChild(option);
             }
-            if(selectHorario.options.length===1)selectHorario.innerHTML='<option value="">Nenhum horário disponível</option>';
+            if(selectHorario.options.length===1){
+                selectHorario.innerHTML='<option value="">Nenhum horário disponível</option>';
+                entrarEspera.hidden=false;
+            }
         }catch(error){
             if(consulta!==consultaAtual||error.name==="AbortError")return;
             selectHorario.innerHTML='<option value="">Erro ao consultar horários</option>';
@@ -184,6 +194,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     selectHorario.addEventListener("change", validarSelecao);
+
+    entrarEspera.addEventListener("click", async()=>{
+        if(!selectServico.value||!selectBarbeiro.value||!inputData.value)return;
+        let added=false;
+        entrarEspera.disabled=true;statusEspera.hidden=false;statusEspera.textContent="Incluindo você na lista...";
+        try{
+            const response=await fetch(`${API}/api/v11/me/lista-espera`,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({servico_id:selectServico.value,barbeiro_id:selectBarbeiro.value,data_desejada:inputData.value,periodo:"qualquer"})});
+            const data=await response.json();
+            if(response.status===401){window.location.replace("/index.html?agendar=1");return;}
+            if(!response.ok)throw new Error(data.mensagem||"Não foi possível entrar na lista de espera.");
+            statusEspera.textContent=data.mensagem||"Você receberá um aviso se abrir um horário compatível.";
+            entrarEspera.textContent="Solicitação adicionada";
+            added=true;
+        }catch(error){statusEspera.textContent=error.message;}
+        finally{entrarEspera.disabled=added;}
+    });
     // FIM - VALIDAR SELECAO
 
 

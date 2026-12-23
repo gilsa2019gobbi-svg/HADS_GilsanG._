@@ -1,0 +1,41 @@
+
+#mensagens {--com-gold:#f8d313;color:#191919}
+.com-header,.com-panel-head {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.com-kicker {display:block;font-size:.7rem;font-weight:800;letter-spacing:.12em;color:#8b7100;margin-bottom:5px}
+.com-header h3 {font-weight:750;letter-spacing:-.03em}
+.com-header p,.com-panel-head p {color:#666;margin:5px 0 0}
+.com-refresh,#com-periodo {min-height:42px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#191919;padding:8px 13px}
+.com-refresh {background:#191919;color:white}
+.com-metrics {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}
+.com-metrics article,.com-panel,.com-archive {background:white;border:1px solid #e8e6e0;border-radius:16px;padding:16px;min-width:0}
+.com-metrics article span {display:block;color:#666;font-size:.85rem}
+.com-metrics article strong {display:block;font-size:1.65rem;margin-top:6px}
+.com-panel {margin:14px 0}
+.com-panel h4 {font-size:1.12rem;font-weight:750;margin:0}
+.com-panel-head label {font-size:.82rem;font-weight:600}
+.com-panel-head select {display:block;margin-top:4px}
+.com-list {display:grid;gap:8px;margin-top:14px}
+.com-card {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #eceae5;border-radius:12px;padding:12px}
+.com-card strong {display:block}
+.com-card p {color:#666;font-size:.85rem;margin:4px 0 0}
+.com-whatsapp {border-radius:9px;padding:9px 12px;background:#191919;color:#fff;text-decoration:none;font-weight:650;font-size:.84rem}
+.com-whatsapp:hover {background:#f8d313;color:#191919}
+.com-no-phone {font-size:.8rem;color:#777}
+.com-status {padding:5px 9px;border-radius:999px;background:#eee;font-size:.77rem;font-weight:650}
+.status-enviado {background:#e8f5ec;color:#176b3a}.status-falha {background:#fbeaea;color:#a32c2c}
+.status-pendente,.status-processando {background:#fff5d0;color:#6e5600}
+.com-archive {margin-top:16px}
+.com-archive>summary {font-weight:700;cursor:pointer}
+.com-archive #mensagens {padding:8px 0}
+.com-archive .table-responsive {max-width:100%;overflow-x:auto}
+.com-archive table {min-width:740px}
+#com-aviso:empty {display:none}
+@media(max-width:950px) {.com-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px) {
+ .com-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .com-metrics article {padding:12px}
+ .com-metrics article strong {font-size:1.35rem}
+ .com-panel {padding:13px}
+ .com-card {align-items:flex-start}
+ .com-whatsapp {width:100%;text-align:center}
+}

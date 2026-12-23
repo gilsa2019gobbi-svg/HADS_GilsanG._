@@ -178,6 +178,7 @@
 
     <link rel="stylesheet" href="./assets/css/gestao-v11.css">
     <link rel="stylesheet" href="./assets/css/relatorios.css?v=2">
+    <link rel="stylesheet" href="./assets/css/comunicacao.css?v=espera-1">
     <link rel="stylesheet" href="./assets/css/admin-mobile.css?v=1">
     <!-- ----- INICIO - PWA BILHALVA ----- -->
     <link rel="manifest" href="/manifest.webmanifest">
@@ -279,7 +280,7 @@
 
             <a href="#mensagens" data-secao="mensagens">
                 <i class="bi bi-envelope"></i>
-                Mensagens
+                Comunicação
             </a>
 
             <!-- ----- INICIO - MENU RELATORIOS ----- -->
@@ -403,7 +404,7 @@
             <div class="card-resumo">
                 <i class="bi bi-envelope-exclamation"></i>
                 <h3 id="total-mensagens-nao-lidas">--</h3>
-                <p>Mensagens não lidas</p>
+                <p>Contatos não lidos</p>
             </div>
         </div>
 
@@ -1008,12 +1009,47 @@
 
 
            
-<!-- INICIO - MENSAGENS -->
+<!-- ----- INICIO - CENTRAL DE COMUNICACAO ----- -->
+<section id="mensagens" class="painel-secao" aria-labelledby="titulo-comunicacao">
+    <div class="com-header">
+        <div><span class="com-kicker">BARBEARIA BILHALVA</span><h3 id="titulo-comunicacao">Central de Comunicação</h3>
+        <p>Clientes que podem estar prontos para voltar e situação dos avisos automáticos.</p></div>
+        <button type="button" class="com-refresh" id="com-atualizar"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Atualizar</button>
+    </div>
+    <div id="com-aviso" role="status" aria-live="polite"></div>
+    <div class="com-metrics">
+        <article><span>Clientes sem agendamento futuro</span><strong id="com-retorno">—</strong></article>
+        <article><span>Avisos enviados (últimos 150)</span><strong id="com-enviados">—</strong></article>
+        <article><span>Avisos pendentes (últimos 150)</span><strong id="com-pendentes">—</strong></article>
+        <article><span>Falhas nos últimos 150</span><strong id="com-falhas">—</strong></article>
+        <article><span>Clientes na lista de espera</span><strong id="com-espera">—</strong></article>
+    </div>
+    <section class="com-panel" aria-labelledby="com-titulo-retorno">
+        <div class="com-panel-head"><div><h4 id="com-titulo-retorno">Clientes para convidar a voltar</h4>
+        <p>Clientes sem atendimento recente e sem horário marcado no futuro. O convite só é enviado se você decidir.</p></div>
+        <label>Sem retorno há
+            <select id="com-periodo"><option value="30">30 dias</option><option value="45">45 dias</option><option value="60">60 dias</option></select>
+        </label></div>
+        <div id="com-lista-retorno" class="com-list" aria-live="polite"><p>Carregando...</p></div>
+    </section>
+    <section class="com-panel" aria-labelledby="com-titulo-espera">
+        <div class="com-panel-head"><div><h4 id="com-titulo-espera">Lista de espera de horários</h4>
+        <p>Quando um cancelamento abre uma vaga compatível, o sistema oferece o horário ao próximo cliente e mostra o status aqui.</p></div></div>
+        <div id="com-lista-espera" class="com-list" aria-live="polite"><p>Carregando...</p></div>
+    </section>
+    <section class="com-panel" aria-labelledby="com-titulo-envios">
+        <div class="com-panel-head"><div><h4 id="com-titulo-envios">Histórico de avisos</h4>
+        <p>Consulte o status dos e-mails e das notificações push gerados pelos agendamentos.</p></div></div>
+        <div id="com-lista-envios" class="com-list" aria-live="polite"><p>Carregando...</p></div>
+    </section>
+    <details class="com-archive"><summary>Histórico do formulário de contato</summary>
+        <p>Mensagens recebidas pelo formulário do site. Os registros antigos continuam disponíveis para consulta.</p>
+        
 
-<section id="mensagens" class="painel-secao">
+<section class="com-archive-content">
 
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
-        <h3 class="mb-0">Gerenciamento de Mensagens</h3>
+        <h3 class="mb-0">Histórico do formulário</h3>
 
         <div>
             <label for="filtro-mensagens" class="form-label">
@@ -1061,7 +1097,10 @@
 
 </section>
 
-<!-- FIM - MENSAGENS -->
+
+    </details>
+</section>
+<!-- ----- FIM - CENTRAL DE COMUNICACAO ----- -->
 
 
 <!-- ----- INICIO - GERENCIAMENTO DO BLOG ----- -->
@@ -1507,6 +1546,7 @@
     <script src="./assets/js/admin.js?v=bilhalva-2"></script>
     <script src="./assets/js/gestao-v11.js"></script>
     <script src="./assets/js/relatorios.js?v=2"></script>
+    <script src="./assets/js/comunicacao-admin.js?v=espera-1"></script>
     <script src="./assets/js/admin-mobile.js?v=1"></script>
     <!-- FIM - JAVASCRIPT -->
 

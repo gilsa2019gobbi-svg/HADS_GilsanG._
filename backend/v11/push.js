@@ -6,7 +6,7 @@ const ROLE = `(u.perfil='admin' OR (p.ativo AND b.ativo AND p.barbeiro_id=$2))`;
 const JOINS = `JOIN public.usuarios u ON u.id=d.usuario_id AND u.sessao_versao=d.sessao_versao
  LEFT JOIN public.permissoes_usuarios p ON p.usuario_id=u.id
  LEFT JOIN public.barbeiros b ON b.id=p.barbeiro_id`;
-const kinds = {novo:"novos",cancelamento:"cancelamentos",lembrete:"lembretes"};
+const kinds = {novo:"novos",reagendamento:"novos",cancelamento:"cancelamentos",lembrete:"lembretes",vaga_lista:"novos"};
 function validEndpoint(value){
  if(typeof value!=="string"||value.length>2048)return false;
  try{
@@ -33,10 +33,11 @@ function config(env=process.env){
  }catch{return null;}
 }
 function payload(kind,date,scope="equipe"){
- const title={novo:"Novo agendamento",cancelamento:"Agendamento cancelado",lembrete:"Próximo atendimento",teste:"Notificações ativadas"}[kind];
+ const title={novo:"Novo agendamento",reagendamento:"Horário alterado",cancelamento:"Agendamento cancelado",lembrete:"Próximo atendimento",vaga_lista:"Vaga liberada na lista de espera",teste:"Notificações ativadas"}[kind];
  const time=date?new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(date)):"";
  if(scope==="cliente"){
-  const clienteTitle={novo:"Agendamento confirmado",cancelamento:"Seu agendamento foi cancelado",lembrete:"Seu atendimento está chegando",teste:"Notificações ativadas"}[kind];
+  if(kind==="vaga_lista")return {title,body:time?time+" • Confirme na sua área em até 10 minutos.":"Confirme a vaga na sua área em até 10 minutos.",url:"/meus-agendamentos.html#lista-espera-cliente"};
+  const clienteTitle={novo:"Agendamento confirmado",reagendamento:"Seu horário foi alterado",cancelamento:"Seu agendamento foi cancelado",lembrete:"Seu atendimento está chegando",teste:"Notificações ativadas"}[kind];
   return {title:clienteTitle,body:time?time+" • Consulte seus agendamentos.":"Seu dispositivo pode receber avisos da Bilhalva.",url:"/meus-agendamentos.html"};
  }
  return {title,body:time?time+" • Abra a agenda para conferir.":"Seu dispositivo pode receber avisos da Bilhalva.",url:"/gestao-v11.html"};
@@ -67,9 +68,10 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
   const client=scope==="cliente";
   const prefix=PREFIX+(client?"/cliente":"");
   const guard=[autenticar,client?customer:staff];
-  const columns=Object.values(kinds).map(k=>client?"cliente_"+k:k);
-  const others=Object.values(kinds).map(k=>client?k:"cliente_"+k);
-  const fields=columns.map((c,i)=>c+" AS "+Object.values(kinds)[i]).join(",");
+  const preferences=[...new Set(Object.values(kinds))];
+  const columns=preferences.map(k=>client?"cliente_"+k:k);
+  const others=preferences.map(k=>client?k:"cliente_"+k);
+  const fields=columns.map((c,i)=>c+" AS "+preferences[i]).join(",");
   const active=columns.join(" OR "),otherActive=others.join(" OR ");
   app.get(prefix+"/config",...guard,wrap(async(req,res)=>res.json({enabled:await enabled(),publicKey:cfg?.publicKey||null})));
   app.post(prefix+"/state",...guard,wrap(async(req,res)=>{
@@ -118,12 +120,13 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
   }));
  }
  async function enqueue(id,kind){
-  if(!cfg||!["novo","cancelamento"].includes(kind))return;
+  if(!cfg||!["novo","reagendamento","cancelamento"].includes(kind))return;
   try{
    const {rows:[a]}=await pool.query("SELECT id,usuario_id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1",[id]);
-   if(!a|| (kind==="novo"?a.status!=="agendado":a.status!=="cancelado"))return;
-   if(kind==="cancelamento")await pool.query("UPDATE public.push_fila SET estado='ignorado' WHERE agendamento_id=$1 AND estado='pendente' AND tipo IN ('novo','lembrete')",[id]);
-   for(const type of kind==="novo"?["novo","lembrete"]:["cancelamento"]){
+   if(!a||a.status!==(kind==="cancelamento"?"cancelado":"agendado"))return;
+   if(kind==="cancelamento"||kind==="reagendamento")await pool.query("UPDATE public.push_fila SET estado='ignorado' WHERE agendamento_id=$1 AND estado='pendente' AND tipo IN ('novo','reagendamento','lembrete')",[id]);
+   const eventTypes=kind==="novo"?["novo","lembrete"]:kind==="cancelamento"?["cancelamento"]:["reagendamento","lembrete"];
+   for(const type of eventTypes){
     const at=type==="lembrete"?new Date(new Date(a.data_hora).getTime()-30*60000):new Date();
     if(type==="lembrete"&&at<=new Date())continue;
     await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
@@ -132,6 +135,18 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
    }
    void tick();
   }catch(e){console.error("Fila Web Push:",e.code||e.name);}
+ }
+ async function enqueueWaitlist(user,appointmentId,date){
+  if(!cfg)return;
+  try{
+   const {rows:[a]}=await pool.query("SELECT id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1",[appointmentId]);
+   if(!a||a.status!=="cancelado"||+new Date(a.data_hora)!==+new Date(date)||new Date(date)<=new Date())return;
+   await pool.query(`INSERT INTO public.push_fila(dispositivo_id,usuario_id,agendamento_id,tipo,data_hora,barbeiro_id,enviar_em)
+    SELECT d.id,d.usuario_id,$1,'novo',$2,$3,now() FROM public.push_dispositivos d
+    JOIN public.usuarios u ON u.id=d.usuario_id AND u.sessao_versao=d.sessao_versao
+    WHERE d.usuario_id=$4 AND d.cliente_novos ON CONFLICT DO NOTHING`,[appointmentId,date,a.barbeiro_id,user]);
+   void tick();
+  }catch(e){console.error("Aviso de vaga da lista de espera:",e.code||e.name);}
  }
  let running=false;
  async function tick(){
@@ -144,14 +159,15 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
    await Promise.allSettled(jobs.map(async j=>{
     const settle=(state,retry=false)=>pool.query(`UPDATE public.push_fila SET estado=$2,processamento_em=NULL,enviar_em=CASE WHEN $3 THEN now()+interval '30 seconds' ELSE enviar_em END WHERE id=$1 AND estado='processando'`,[j.id,state,retry]);
     try{
-     const {rows:[d]}=await pool.query(`SELECT d.endpoint,d.p256dh,d.auth,a.status,a.data_hora,a.barbeiro_id,
-      CASE WHEN a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]} THEN 'cliente' ELSE 'equipe' END AS canal
+     const {rows:[d]}=await pool.query(`SELECT d.endpoint,d.p256dh,d.auth,a.status,a.data_hora,a.barbeiro_id,a.usuario_id AS dono_agendamento,
+      CASE WHEN (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='novo' AND a.status='cancelado' AND a.usuario_id<>d.usuario_id AND d.cliente_novos) THEN 'cliente' ELSE 'equipe' END AS canal
       FROM public.push_dispositivos d ${JOINS} JOIN public.agendamentos a ON a.id=$3
-      WHERE d.id=$1 AND d.usuario_id=$4 AND ((${ROLE} AND d.${kinds[j.tipo]}) OR (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}))`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id]);
+      WHERE d.id=$1 AND d.usuario_id=$4 AND ((${ROLE} AND d.${kinds[j.tipo]}) OR (a.usuario_id=d.usuario_id AND d.cliente_${kinds[j.tipo]}) OR ($5::text='novo' AND a.status='cancelado' AND a.usuario_id<>d.usuario_id AND d.cliente_novos))`,[j.dispositivo_id,j.barbeiro_id,j.agendamento_id,j.usuario_id,j.tipo]);
+     const isWaitlist=j.tipo==="novo"&&d?.status==="cancelado"&&String(d.dono_agendamento)!==String(j.usuario_id);
      if(!d||!validEndpoint(d.endpoint)||String(d.barbeiro_id)!==String(j.barbeiro_id)||+new Date(d.data_hora)!==+new Date(j.data_hora)||
-      (j.tipo==="cancelamento"?d.status!=="cancelado":d.status!=="agendado"||+new Date(d.data_hora)<=Date.now())||
+      (j.tipo==="cancelamento"||isWaitlist?d.status!=="cancelado"||+new Date(d.data_hora)<=Date.now():d.status!=="agendado"||+new Date(d.data_hora)<=Date.now())||
       Date.now()-new Date(j.enviar_em)>10*60000){await settle("ignorado");return;}
-     await deliver(d,payload(j.tipo,j.data_hora,d.canal));await settle("enviado");
+     await deliver(d,isWaitlist?payload("vaga_lista",j.data_hora,"cliente"):payload(j.tipo,j.data_hora,d.canal));await settle("enviado");
     }catch(e){
      if([404,410].includes(e.statusCode)){await pool.query("DELETE FROM public.push_dispositivos WHERE id=$1",[j.dispositivo_id]);return;}
      const retry=j.tentativas<3&&(!e.statusCode||e.statusCode===429||e.statusCode>=500);
@@ -162,6 +178,6 @@ function mountPush(app,{pool,autenticar,env=process.env,send=webpush.sendNotific
   finally{running=false;}
  }
  if(cfg){const timer=setInterval(tick,15000);timer.unref();}
- return {enqueue,tick};
+ return {enqueue,enqueueWaitlist,tick};
 }
 module.exports={mountPush,validEndpoint,validSubscription,config,payload};

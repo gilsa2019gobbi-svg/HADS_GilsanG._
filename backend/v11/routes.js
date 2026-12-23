@@ -1,7 +1,7 @@
 "use strict";
 const {DomainError,fail,id,int,text,bool,validDate,instant,localDate,localInstant,normalizeSchedule,slots,packageInput}=require("./domain");
 
-function mountV11(app,{pool,autenticar,verificarAdmin,push}){
+function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
     const route=fn=>async(req,res)=>{
         try{await fn(req,res);}
         catch(e){
@@ -31,7 +31,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push}){
     };
     const admin=(a)=>{if(!a.admin)fail(403,"Acesso exclusivo do administrador.");};
     const scoped=(a,barber,permission)=>{if(!a.admin&&(String(a.barbeiro_id)!==String(barber)||!a[permission]))fail(403,"Sem permissão para este atendimento.");};
-    const availability=async(db,barber,service,date,now=Date.now())=>{
+    const availability=async(db,barber,service,date,now=Date.now(),ignoreAppointment=null)=>{
         const {rows:[svc]}=await db.query("SELECT s.duracao_minutos,s.preco FROM public.servicos s CROSS JOIN public.barbeiros b WHERE s.id=$1 AND s.ativo AND b.id=$2 AND b.ativo",[service,barber]);
         if(!svc)fail(404,"Serviço ou barbeiro indisponível.");
         const c=await config(db);
@@ -41,9 +41,9 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push}){
         const {rows:busy}=await db.query(`
             SELECT data_hora AS inicio,data_hora+duracao_minutos*interval '1 minute' AS fim
               FROM public.agendamentos WHERE barbeiro_id=$1 AND status='agendado'
-                AND data_hora<$3 AND data_hora+duracao_minutos*interval '1 minute'>$2
+                AND data_hora<$3 AND data_hora+duracao_minutos*interval '1 minute'>$2 AND ($4::bigint IS NULL OR id<>$4)
             UNION ALL SELECT inicio,fim FROM public.bloqueios_agenda
-                WHERE (barbeiro_id IS NULL OR barbeiro_id=$1) AND inicio<$3 AND fim>$2`,[barber,start,end]);
+                WHERE (barbeiro_id IS NULL OR barbeiro_id=$1) AND inicio<$3 AND fim>$2`,[barber,start,end,ignoreAppointment]);
         return {slots:slots({date,day,step:c.intervalo_minutos,duration:svc.duracao_minutos,busy,now}),duration:svc.duracao_minutos,price:svc.preco};
     };
     const queue=async(db,appointment,kind,sendAt)=>{
@@ -62,6 +62,25 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push}){
         if(reminder>Date.now())await queue(db,a.id,"lembrete",reminder);
         return a;
     };
+    app.patch("/api/agendamentos/:id/reagendar",autenticar,route(async(req,res)=>{
+        const appointment=id(req.params.id),when=instant(req.body?.data_hora),user=id(req.usuario.id);
+        const updated=await tx(async db=>{
+            const {rows:[old]}=await db.query("SELECT * FROM public.agendamentos WHERE id=$1 FOR UPDATE",[appointment]);
+            if(!old||String(old.usuario_id)!==user)fail(404,"Agendamento não encontrado.");
+            if(old.status!=="agendado"||new Date(old.data_hora)<=new Date())fail(409,"Este agendamento não pode ser alterado.");
+            if(when<=new Date())fail(400,"Escolha um horário futuro.");
+            const {slots:available}=await availability(db,old.barbeiro_id,old.servico_id,localDate(when),Date.now(),appointment);
+            if(!available.some(x=>+new Date(x.data_hora)===+when))fail(409,"Horário indisponível. Escolha outro.");
+            const {rows:[saved]}=await db.query("UPDATE public.agendamentos SET data_hora=$2 WHERE id=$1 RETURNING id,data_hora,status",[appointment,when]);
+            await db.query("UPDATE public.notificacoes SET estado='cancelado',processamento_em=NULL WHERE agendamento_id=$1 AND tipo IN ('confirmacao','lembrete') AND estado IN ('pendente','processando')",[appointment]);
+            await db.query("INSERT INTO public.notificacoes(agendamento_id,tipo,enviar_em) SELECT $1,'confirmacao',now() FROM public.configuracoes_barbearia WHERE id=1 AND notificacoes_email ON CONFLICT(agendamento_id,tipo) DO UPDATE SET estado='pendente',enviar_em=now(),tentativas=0,processamento_em=NULL",[appointment]);
+            const reminder=new Date(when.getTime()-24*60*60000);
+            if(reminder>Date.now())await db.query("INSERT INTO public.notificacoes(agendamento_id,tipo,enviar_em) SELECT $1,'lembrete',$2 FROM public.configuracoes_barbearia WHERE id=1 AND notificacoes_email ON CONFLICT(agendamento_id,tipo) DO UPDATE SET estado='pendente',enviar_em=EXCLUDED.enviar_em,tentativas=0,processamento_em=NULL",[appointment,reminder]);
+            return saved;
+        });
+        res.json({mensagem:"Horário atualizado com sucesso.",agendamento:updated});
+        void push?.enqueue(updated.id,"reagendamento");
+    }));
     app.get("/api/v11/disponibilidade",route(async(req,res)=>{
         const r=await availability(pool,id(req.query.barbeiro_id),id(req.query.servico_id),validDate(req.query.data));
         res.json({horarios:r.slots});
@@ -89,8 +108,64 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push}){
             const a=await tx(db=>cancel(db,req,mode));
             res.json({mensagem:"Agendamento cancelado com sucesso!",agendamento:a});
             void push?.enqueue(a.id,"cancelamento");
+            void communication?.offerWaitlist(a.id);
         }));
     }
+    // ----- INICIO - LISTA DE ESPERA DO CLIENTE -----
+    app.get("/api/v11/me/lista-espera",autenticar,route(async(req,res)=>{
+        if(!communication||!await communication.ready)fail(503,"Lista de espera indisponível.");
+        const user=id(req.usuario.id);
+        const {rows:[client]}=await pool.query("SELECT id FROM public.usuarios WHERE id=$1 AND perfil='cliente'",[user]);
+        if(!client)fail(403,"A lista de espera está disponível para contas de cliente.");
+        const {rows}=await pool.query("SELECT w.id,w.data_desejada,w.periodo,w.status,w.vaga_data_hora,w.oferta_expira_em,w.criado_em,s.nome AS servico,b.nome AS barbeiro,a.id AS agendamento_reservado,a.status AS agendamento_status FROM public.bilhalva_lista_espera w JOIN public.servicos s ON s.id=w.servico_id LEFT JOIN public.barbeiros b ON b.id=w.barbeiro_id LEFT JOIN public.agendamentos a ON a.id=w.vaga_agendamento_id AND w.status='reservado' WHERE w.usuario_id=$1 AND w.criado_em>now()-interval '90 days' AND w.status IN ('aguardando','avisado','reservado') ORDER BY CASE w.status WHEN 'avisado' THEN 0 WHEN 'aguardando' THEN 1 ELSE 2 END,w.data_desejada,w.criado_em DESC LIMIT 30",[user]);
+        res.json({lista:rows});
+    }));
+    app.post("/api/v11/me/lista-espera",autenticar,route(async(req,res)=>{
+        if(!communication||!await communication.ready)fail(503,"Lista de espera indisponível.");
+        const user=id(req.usuario.id),body=req.body||{},service=id(body.servico_id),barber=body.barbeiro_id==null?null:id(body.barbeiro_id),date=validDate(body.data_desejada),period=text(body.periodo,20);
+        if(!["manha","tarde","qualquer"].includes(period))fail(400,"Período inválido.");
+        const today=localDate(new Date()),lastDay=localDate(new Date(Date.now()+60*24*60*60000));
+        if(date<today||date>lastDay)fail(400,"Escolha uma data entre hoje e os próximos 60 dias.");
+        const result=await tx(async db=>{
+            const {rows:[client]}=await db.query("SELECT id FROM public.usuarios WHERE id=$1 AND perfil='cliente'",[user]);
+            if(!client)fail(403,"A lista de espera está disponível para contas de cliente.");
+            const {rowCount}=await db.query("SELECT 1 FROM public.servicos s WHERE s.id=$1 AND s.ativo AND ($2::bigint IS NULL OR EXISTS(SELECT 1 FROM public.barbeiros b WHERE b.id=$2 AND b.ativo))",[service,barber]);
+            if(!rowCount)fail(404,"Serviço ou barbeiro indisponível.");
+            try{return (await db.query("INSERT INTO public.bilhalva_lista_espera(usuario_id,servico_id,barbeiro_id,data_desejada,periodo) VALUES($1,$2,$3,$4,$5) RETURNING id,status,data_desejada,periodo",[user,service,barber,date,period])).rows[0];}
+            catch(e){if(e.code==="23505")fail(409,"Você já está aguardando uma vaga para esta opção.");throw e;}
+        });
+        res.status(201).json({mensagem:"Pronto. Vamos avisar quando surgir uma vaga compatível.",solicitacao:result});
+    }));
+    app.delete("/api/v11/me/lista-espera/:id",autenticar,route(async(req,res)=>{
+        if(!communication||!await communication.ready)fail(503,"Lista de espera indisponível.");
+        const user=id(req.usuario.id),waitId=id(req.params.id);
+        await tx(async db=>{
+            const {rows:[entry]}=await db.query("SELECT id,status,vaga_agendamento_id FROM public.bilhalva_lista_espera WHERE id=$1 AND usuario_id=$2 FOR UPDATE",[waitId,user]);
+            if(!entry)fail(404,"Solicitação não encontrada.");
+            if(!["aguardando","avisado"].includes(entry.status))fail(409,"Esta solicitação já foi encerrada.");
+            await db.query("UPDATE public.bilhalva_lista_espera SET status='cancelado',oferta_expira_em=NULL,atualizado_em=now() WHERE id=$1",[waitId]);
+            if(entry.vaga_agendamento_id)await db.query("UPDATE public.push_fila pf SET estado='ignorado',processamento_em=NULL WHERE pf.usuario_id=$1 AND pf.agendamento_id=$2 AND pf.tipo='novo' AND pf.estado IN ('pendente','processando') AND EXISTS(SELECT 1 FROM public.agendamentos a WHERE a.id=pf.agendamento_id AND a.usuario_id<>$1)",[user,entry.vaga_agendamento_id]);
+        });
+        res.json({mensagem:"Você saiu da lista de espera."});
+    }));
+    app.post("/api/v11/me/lista-espera/:id/confirmar",autenticar,route(async(req,res)=>{
+        if(!communication||!await communication.ready)fail(503,"Lista de espera indisponível.");
+        const user=id(req.usuario.id),waitId=id(req.params.id);
+        const created=await tx(async db=>{
+            const {rows:[entry]}=await db.query("SELECT * FROM public.bilhalva_lista_espera WHERE id=$1 AND usuario_id=$2 FOR UPDATE",[waitId,user]);
+            if(!entry||entry.status!=="avisado")fail(409,"Esta oferta não está mais disponível.");
+            if(!entry.oferta_expira_em||new Date(entry.oferta_expira_em)<=new Date())fail(409,"O prazo desta vaga terminou. Confira se surgiu outra.");
+            const {rows:[slot]}=await db.query("SELECT id,barbeiro_id,data_hora,status FROM public.agendamentos WHERE id=$1 FOR UPDATE",[entry.vaga_agendamento_id]);
+            if(!slot||slot.status!=="cancelado"||+new Date(slot.data_hora)!==+new Date(entry.vaga_data_hora)||new Date(slot.data_hora)<=new Date())fail(409,"Esta vaga já não está disponível.");
+            const booking=await createBooking(db,user,{servico_id:entry.servico_id,barbeiro_id:entry.barbeiro_id||slot.barbeiro_id,data_hora:new Date(slot.data_hora).toISOString()});
+            await db.query("UPDATE public.bilhalva_lista_espera SET status='reservado',vaga_agendamento_id=$2,oferta_expira_em=NULL,atualizado_em=now() WHERE id=$1",[entry.id,booking.id]);
+            await db.query("UPDATE public.push_fila pf SET estado='ignorado',processamento_em=NULL WHERE pf.agendamento_id=$1 AND pf.tipo='novo' AND pf.estado IN ('pendente','processando') AND EXISTS(SELECT 1 FROM public.agendamentos a WHERE a.id=pf.agendamento_id AND a.usuario_id<>pf.usuario_id)",[slot.id]);
+            return booking;
+        });
+        res.status(201).json({mensagem:"Vaga confirmada! Seu agendamento está na sua agenda.",agendamento:created});
+        void push?.enqueue(created.id,"novo");
+    }));
+    // ----- FIM - LISTA DE ESPERA DO CLIENTE -----
     app.get("/api/v11/gestao/me",autenticar,route(async(req,res)=>{
         res.json({acesso:await actor(pool,req.usuario.id)});
     }));

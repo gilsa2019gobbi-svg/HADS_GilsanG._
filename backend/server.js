@@ -3160,7 +3160,8 @@ app.delete(
 
 // Módulos da V1.1 (rotas e regras isoladas do legado).
 const push = require("./v11/push").mountPush(app,{pool,autenticar});
-require("./v11/routes").mountV11(app,{pool,autenticar,verificarAdmin,push});
+const communication = require("./v11/communication").mountCommunication(app,{pool,autenticar,verificarAdmin,push});
+require("./v11/routes").mountV11(app,{pool,autenticar,verificarAdmin,push,communication});
 // ----- INICIO - RELATORIOS DIARIOS ADMINISTRATIVOS -----
 require("./v11/reports").mountReports(app,{pool,autenticar,verificarAdmin});
 // ----- FIM - RELATORIOS DIARIOS ADMINISTRATIVOS -----

@@ -56,6 +56,11 @@
         .booking-confirm svg { flex: none; width: 20px; height: 20px; }
         .booking-confirm:hover:not(:disabled), .booking-confirm:active:not(:disabled) { color: #080808; background: #e7c000; border-color: #e7c000; }
         .booking-confirm:disabled { opacity: 1; color: #625719; background: #f5e4a0; border-color: #f5e4a0; }
+        .booking-waitlist { display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 10px 12px; border: 1px solid #191919; border-radius: 10px; background: #fff; color: #191919; font: inherit; font-weight: 700; }
+        .booking-waitlist:hover { background: #191919; color: #f8d313; }
+        .booking-waitlist:focus-visible { outline: 3px solid #a58200; outline-offset: 2px; }
+        .booking-waitlist[hidden] { display: none !important; }
+        .booking-waitlist-status { margin: 8px 0 0; color: #595000; font-size: .9rem; }
         .booking-home:focus-visible, .booking-brand:focus-visible, .booking-confirm:focus-visible { outline: 3px solid #a58200; outline-offset: 3px; }
         .booking-main .bilhalva-install-area { justify-content: center; padding: 14px 0 0; }
         @media (min-width: 768px) {
@@ -172,6 +177,8 @@
                     <select id="horario" class="form-select" required>
                         <option value="">Escolha serviço, barbeiro e data</option>
                     </select>
+                    <button type="button" id="entrar-lista-espera" class="booking-waitlist" hidden>Avise-me se abrir um horário</button>
+                    <p id="lista-espera-status" class="booking-waitlist-status" role="status" aria-live="polite" hidden></p>
                 </div>
                 <div id="mensagem-agendamento" class="alert d-none" role="alert"></div>
                 <button type="submit" id="btn-confirmar" class="btn btn-brand booking-confirm w-100" disabled>
@@ -192,7 +199,7 @@
     </dialog>
 
     <!-- INICIO - JAVASCRIPT -->
-    <script src="./assets/js/agendamento.js?v=seletor-1"></script>
+    <script src="./assets/js/agendamento.js?v=espera-1"></script>
     <script src="./assets/js/booking-picker.js?v=1" defer></script>
     <!-- FIM - JAVASCRIPT -->
 </body>
