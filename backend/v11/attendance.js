@@ -33,7 +33,7 @@ function mountAttendance(app,{pool,autenticar,verificarAdmin,route,tx,actor,scop
             WHERE a.data_hora >= $1 AND a.data_hora < $2 AND ($3::bigint IS NULL OR a.barbeiro_id=$3)
             ORDER BY a.data_hora,b.nome,a.id`,[localInstant(date,0),localInstant(date,1440),a.admin?null:a.barbeiro_id]);
         if(!a.admin)for(const row of rows){delete row.recebimento;delete row.valor;delete row.consumo;}
-        res.set("Cache-Control","private, no-store").json({agendamentos:rows});
+        res.set("Cache-Control","private, no-store").json({agendamentos:rows,acesso:a});
     }));
     app.patch("/api/v11/gestao/agendamentos/:id/correcao",autenticar,route(async(req,res)=>{
         const key=id(req.params.id),user=id(req.usuario.id),status=req.body?.status;

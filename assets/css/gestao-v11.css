@@ -22,15 +22,24 @@
 .v11-root summary{cursor:pointer;font-weight:600;}
 .v11-root [hidden]{display:none!important;}
 /* Navegacao da pagina exclusiva para profissionais nao administradores. */
-.v11-standalone{background:#f4f4f4;color:#191919;font-family:Arial,sans-serif;}
-.v11-standalone .top{background:#191919;color:#fff;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
-.v11-standalone .top small{display:block;color:#f8d313;font-size:.8rem;}
-.v11-standalone .top a{color:#fff;}
-.v11-standalone .container{max-width:900px;}
-.v11-standalone .tabs{display:flex;gap:8px;overflow-x:auto;padding:8px 0 14px;margin-bottom:12px;}
-.v11-standalone .tabs button{border:1px solid #d2d5da;background:#fff;border-radius:8px;padding:10px 14px;white-space:nowrap;}
-.v11-standalone .tabs button[aria-current=true]{background:#f8d313;color:#080808;border-color:#f8d313;}
-.v11-standalone #status{min-height:24px;}
+.v11-standalone{background:#f6f5f2;color:#191919}
+.v11-standalone .top{background:#111;color:white;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px max(14px,calc((100% - 870px)/2))}
+.v11-standalone .top strong{font-size:clamp(1rem,4.7vw,1.3rem);letter-spacing:-.035em}
+.v11-standalone .top span{color:#f8d313}
+.v11-standalone .top nav{display:flex;align-items:center;gap:12px;font-size:.9rem}
+.v11-standalone .top a,.v11-standalone .top button{display:inline-flex;align-items:center;min-height:44px;color:white;text-decoration:none}
+.v11-standalone .top button{background:none;border:0;padding:0 6px;color:#f8d313}
+.v11-standalone .container{max-width:900px}
+.v11-standalone .ag-titulo{margin-bottom:18px;overflow-wrap:anywhere}
+.v11-standalone .ag-titulo>span{font-weight:750;font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:#746000}
+.v11-standalone #agenda h1{font-size:1.7rem;letter-spacing:-.04em;margin:3px 0 8px}
+.v11-standalone #nome-profissional{display:inline-block;border-left:4px solid #f8d313;padding-left:9px}
+.v11-standalone #escopo-agenda{display:block;color:#555;margin-top:6px}
+.v11-standalone #escopo-agenda:empty{display:none}
+.v11-standalone .ag-row .ag-menu{margin:0}
+#form-acesso .acesso-nota{grid-column:1/-1;padding:12px 14px;margin:0;background:#fff9d9;border-left:4px solid #f8d313}
+#lista-acessos .item{overflow-wrap:anywhere;white-space:pre-line}
+#lista-acessos .actions .btn:first-child{background:#181818;color:#fff}
 /* Submenus incorporados ao menu original do painel. */
 .v11-integrated .sidebar .menu-grupo{display:flex;align-items:center;gap:4px;margin-bottom:7px;}
 .v11-integrated .sidebar .menu-grupo>a{flex:1;min-width:0;margin-bottom:0;}

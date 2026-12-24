@@ -25,7 +25,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         return {...c,dias};
     };
     const actor=async(db,user,optional=false)=>{
-        const {rows:[a]}=await db.query("SELECT u.perfil,p.barbeiro_id,p.pode_agendar,p.pode_concluir FROM public.usuarios u LEFT JOIN public.permissoes_usuarios p ON p.usuario_id=u.id AND p.ativo LEFT JOIN public.barbeiros b ON b.id=p.barbeiro_id AND b.ativo WHERE u.id=$1 AND (u.perfil='admin' OR b.id IS NOT NULL)",[user]);
+        const {rows:[a]}=await db.query("SELECT u.id AS usuario_id,u.perfil,b.nome AS profissional,p.barbeiro_id,p.pode_agendar,p.pode_concluir FROM public.usuarios u LEFT JOIN public.permissoes_usuarios p ON p.usuario_id=u.id AND p.ativo LEFT JOIN public.barbeiros b ON b.id=p.barbeiro_id AND b.ativo WHERE u.id=$1 AND (u.perfil='admin' OR b.id IS NOT NULL)",[user]);
         if(!a&&optional)return null;
         if(!a)fail(403,"Acesso não autorizado.");
         return {...a,admin:a.perfil==="admin"};
@@ -168,7 +168,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
     }));
     // ----- FIM - LISTA DE ESPERA DO CLIENTE -----
     app.get("/api/v11/gestao/me",autenticar,route(async(req,res)=>{
-        res.json({acesso:await actor(pool,req.usuario.id,req.query.opcional==="1")});
+        res.set("Cache-Control","private, no-store").json({acesso:await actor(pool,req.usuario.id,req.query.opcional==="1")});
     }));
     app.get("/api/atendimento",route(async(req,res)=>{
         const {rows:[config]}=await pool.query("SELECT whatsapp FROM public.configuracoes_barbearia WHERE id=1");
@@ -210,7 +210,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         res.json({mensagem:"Bloqueio removido."});
     }));
     app.get("/api/v11/admin/acessos",autenticar,verificarAdmin,route(async(req,res)=>{
-        const {rows}=await pool.query("SELECT p.*,u.nome FROM public.permissoes_usuarios p JOIN public.usuarios u ON u.id=p.usuario_id ORDER BY u.nome");
+        const {rows}=await pool.query("SELECT p.*,u.nome,u.email,b.nome AS profissional,b.ativo AS profissional_ativo FROM public.permissoes_usuarios p JOIN public.usuarios u ON u.id=p.usuario_id JOIN public.barbeiros b ON b.id=p.barbeiro_id ORDER BY u.nome");
         res.json({acessos:rows});
     }));
     app.put("/api/v11/admin/acessos/:id",autenticar,verificarAdmin,route(async(req,res)=>{
@@ -218,6 +218,10 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         await tx(async db=>{
             const {rowCount}=await db.query("SELECT 1 FROM public.usuarios WHERE id=$1 AND perfil='cliente'",[user]);
             if(!rowCount)fail(400,"Vincule uma conta comum existente, não uma conta administrativa.");
+            if(!(await db.query("SELECT id FROM public.barbeiros WHERE id=$1 AND ativo FOR SHARE",[barber])).rowCount)
+                fail(400,"Escolha um profissional ativo.");
+            if((await db.query("SELECT 1 FROM public.permissoes_usuarios WHERE barbeiro_id=$1 AND usuario_id<>$2",[barber,user])).rowCount)
+                fail(409,"Esta agenda já tem uma conta vinculada. Revogue o acesso anterior antes de trocar de conta.");
             await db.query(`INSERT INTO public.permissoes_usuarios(usuario_id,barbeiro_id,ativo,pode_agendar,pode_concluir) VALUES($1,$2,$3,$4,$5)
             ON CONFLICT(usuario_id) DO UPDATE SET barbeiro_id=excluded.barbeiro_id,ativo=excluded.ativo,pode_agendar=excluded.pode_agendar,pode_concluir=excluded.pode_concluir`,[user,barber,active,book,finish]);
         });
@@ -232,7 +236,11 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         if(!a.admin&&!a.pode_agendar)fail(403,"Sem permissão.");
         const q=text(req.query.q,100);
         if(q.length<2)fail(400,"Informe pelo menos dois caracteres.");
-        const {rows}=await pool.query("SELECT id,nome FROM public.usuarios WHERE perfil='cliente' AND position(lower($1) in lower(nome))>0 ORDER BY nome LIMIT 20",[q]);
+        const forAccess=req.query.finalidade==="acesso";
+        if(forAccess)admin(a);
+        const {rows}=await pool.query(forAccess?
+            "SELECT id,nome,email FROM public.usuarios WHERE perfil='cliente' AND (position(lower($1) in lower(nome))>0 OR position(lower($1) in lower(email))>0) ORDER BY nome,id LIMIT 20":
+            "SELECT id,nome FROM public.usuarios WHERE perfil='cliente' AND position(lower($1) in lower(nome))>0 ORDER BY nome,id LIMIT 20",[q]);
         res.json({clientes:rows});
     }));
     require("./attendance").mountAttendance(app,{pool,autenticar,verificarAdmin,route,tx,actor,scoped});

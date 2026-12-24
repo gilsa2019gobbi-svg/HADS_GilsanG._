@@ -192,7 +192,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // ----- INICIO - ACESSO PARA AGENDAMENTO -----
     const agendamentoPendente = window.location.search === "?agendar=1";
-    if (agendamentoPendente) {
+    if (agendamentoPendente || location.search === "?entrar=1") {
         bootstrap.Modal.getOrCreateInstance(document.getElementById("modalEntrar")).show();
     }
     // ----- FIM - ACESSO PARA AGENDAMENTO -----
@@ -245,6 +245,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // FIM - REDIRECIONAR ADMINISTRADOR
 
+            if (dados.usuario.barbeiro_ativo) {
+                window.location.replace("/gestao-v11.html");
+                return;
+            }
+
             // INICIO - LOGIN DO CLIENTE
 
             if (agendamentoPendente) {
@@ -290,7 +295,7 @@ document.addEventListener("DOMContentLoaded", function () {
 (() => {
     "use strict";
     const key = "bilhalva:intro:v1";
-    if (location.search === "?agendar=1") return;
+    if (location.search === "?agendar=1" || location.search === "?entrar=1") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
         document.hidden) return;
     const connection = navigator.connection;
@@ -402,6 +407,11 @@ document.addEventListener("DOMContentLoaded", function () {
         </a>
 
         <ul class="dropdown-menu dropdown-menu-end">
+            <li id="menu-barbeiro" hidden>
+                <a class="dropdown-item fw-bold" href="/gestao-v11.html">
+                    <i class="bi bi-calendar-week me-2" aria-hidden="true"></i>Painel do barbeiro
+                </a>
+            </li>
 
             <li>
                 <a class="dropdown-item" href="./meus-agendamentos.html">
@@ -1518,6 +1528,8 @@ async function atualizarMenuUsuario() {
     const logado = document.getElementById("usuario-logado");
     const nome = document.getElementById("nome-usuario");
     const menuAdmin = document.getElementById("menu-painel-admin");
+    const menuBarbeiro = document.getElementById("menu-barbeiro");
+    menuBarbeiro.hidden = true;
 
     if (!deslogado || !logado || !nome) return;
 
@@ -1536,6 +1548,7 @@ async function atualizarMenuUsuario() {
         });
 
         if (resposta.status === 401) {
+            document.querySelectorAll('a.btn[data-bs-target="#modalCad"]').forEach(btn=>btn.classList.remove("d-none"));
             deslogado.classList.remove("d-none");
             logado.classList.add("d-none");
             return;
@@ -1554,6 +1567,14 @@ async function atualizarMenuUsuario() {
             throw new Error("Usuário não identificado.");
         }
 
+        const profissional = usuario.perfil !== "admin" && usuario.barbeiro_ativo === true;
+        // O aplicativo instalado inicia em /. O link "Ver site" mantém a navegação pública.
+        if (profissional && !location.search && !location.hash) {
+            location.replace("/gestao-v11.html");
+            return;
+        }
+        menuBarbeiro.hidden = !profissional;
+        document.querySelectorAll('a.btn[data-bs-target="#modalCad"]').forEach(btn=>btn.classList.add("d-none"));
         nome.textContent = usuario.nome;
         deslogado.classList.add("d-none");
         logado.classList.remove("d-none");
@@ -1606,6 +1627,7 @@ async function sairDaConta() {
 document.addEventListener("DOMContentLoaded", () => {
 
     atualizarMenuUsuario();
+    window.addEventListener("pageshow",event=>{if(event.persisted)atualizarMenuUsuario();});
 
     const botaoSair = document.getElementById("btn-sair");
 

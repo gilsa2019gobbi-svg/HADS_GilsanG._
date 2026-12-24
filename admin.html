@@ -176,7 +176,7 @@
     </style>
     <!-- FIM - ESTILO DO PAINEL -->
 
-    <link rel="stylesheet" href="./assets/css/gestao-v11.css?v=agenda-13">
+    <link rel="stylesheet" href="./assets/css/gestao-v11.css?v=equipe-14">
     <link rel="stylesheet" href="./assets/css/relatorios.css?v=agenda-13">
     <link rel="stylesheet" href="./assets/css/comunicacao.css?v=espera-1">
     <link rel="stylesheet" href="./assets/css/admin-mobile.css?v=1">
@@ -1519,16 +1519,17 @@
 </form><div id="lista-saldos"></div>
 </section>
 <section id="acessos" class="painel-secao v11-section">
-<h1>Acessos de barbeiros</h1><p>Vincule uma conta comum já cadastrada. Administradores atuais mantêm o acesso. O barbeiro só visualiza sua própria agenda.</p>
+<h1>Acessos de barbeiros</h1><p>Vincule a conta usada para entrar no site à agenda do profissional. A conta abrirá diretamente o painel do barbeiro.</p>
 <form id="form-acesso" class="form-grid">
-<label>Buscar conta<input id="busca-acesso" class="form-control" minlength="2" autocomplete="off"></label>
+<label>Buscar por nome ou e-mail<input id="busca-acesso" class="form-control" minlength="2" autocomplete="off"></label>
 <button id="buscar-acesso" type="button" class="btn btn-outline-secondary">Buscar</button>
-<label>Conta<select id="cliente-acesso" required class="form-select"></select></label>
-<label>Barbeiro<select id="barbeiro-acesso" required class="form-select"></select></label>
+<label>Conta de acesso<select id="cliente-acesso" required class="form-select"></select></label>
+<label>Agenda do profissional<select id="barbeiro-acesso" required class="form-select"></select></label>
+<p class="acesso-nota">A conta pode consultar apenas a agenda vinculada. Marque abaixo as ações que deseja liberar.</p>
 <label><input type="checkbox" id="pode-agendar"> Criar e cancelar agendamentos</label>
 <label><input type="checkbox" id="pode-concluir"> Corrigir presença e faltas</label>
 <button class="btn btn-main">Salvar acesso</button>
-</form><div id="lista-acessos"></div>
+</form><h2>Contas vinculadas</h2><div id="lista-acessos"></div>
 </section>
   </div>
 </div>
@@ -1547,7 +1548,7 @@
     <!-- INICIO - JAVASCRIPT -->
     <script src="./assets/js/bootstrap.bundle.min.js"></script>
     <script src="./assets/js/admin.js?v=agenda-13"></script>
-    <script src="./assets/js/gestao-v11.js?v=agenda-13"></script>
+    <script src="./assets/js/gestao-v11.js?v=equipe-14"></script>
     <script src="./assets/js/relatorios.js?v=agenda-13"></script>
     <script src="./assets/js/comunicacao-admin.js?v=agenda-13"></script>
     <script src="./assets/js/admin-mobile.js?v=1"></script>

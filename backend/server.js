@@ -516,6 +516,14 @@ app.post("/api/usuarios", async (req, res) => {
 
 // ----- INICIO - LOGIN DE USUARIOS -----
 
+// A conta continua podendo agendar como cliente. O vínculo ativo só indica
+// a página de entrada. Cada operação de equipe revalida as permissões no banco.
+const vinculoBarbeiro = `EXISTS (
+    SELECT 1 FROM public.permissoes_usuarios p
+    JOIN public.barbeiros b ON b.id=p.barbeiro_id AND b.ativo
+    WHERE p.usuario_id=u.id AND p.ativo
+) AS barbeiro_ativo`;
+
 app.post("/api/login", createLoginLimiter(), async (req, res) => {
     try {
         const { email, senha } = req.body || {};
@@ -532,8 +540,8 @@ app.post("/api/login", createLoginLimiter(), async (req, res) => {
         }
 
         const resultado = await pool.query(
-            `SELECT id, nome, email, senha_hash, perfil, sessao_versao
- FROM public.usuarios
+            `SELECT id, nome, email, senha_hash, perfil, sessao_versao, ${vinculoBarbeiro}
+ FROM public.usuarios u
  WHERE email = $1`,
             [email.trim().toLowerCase()]
 
@@ -578,7 +586,8 @@ app.post("/api/login", createLoginLimiter(), async (req, res) => {
                 id: usuario.id,
                 nome: usuario.nome,
                 email: usuario.email,
-                perfil: usuario.perfil
+                perfil: usuario.perfil,
+                barbeiro_ativo: usuario.barbeiro_ativo
             }
         });
 
@@ -1004,11 +1013,12 @@ app.post("/api/redefinir-senha", async (req, res) => {
 // ----- INICIO - CONSULTAR USUARIO AUTENTICADO -----
 
 app.get("/api/me", autenticar, async (req, res) => {
+    res.set("Cache-Control","private, no-store");
     try {
         const resultado = await pool.query(
             
-`SELECT id, nome, email, whatsapp, perfil
- FROM public.usuarios
+`SELECT id, nome, email, whatsapp, perfil, ${vinculoBarbeiro}
+ FROM public.usuarios u
  WHERE id = $1`,
 
             [req.usuario.id]
