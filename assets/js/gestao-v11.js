@@ -70,6 +70,35 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }
     let access,barbers=[],services=[],packages=[],agendaVersion=0,slotVersion=0,tabVersion=0,pendingPurchase=null;
     const admin=()=>access.admin===true;
+    // ----- INICIO - MINHA AGENDA DO PROPRIETARIO -----
+    let minha=false;
+    function renderScope(){
+        if(!integrado)return;
+        const linked=!!access.barbeiro_id && !!access.profissional;
+        if(!linked)minha=false;
+        $("visoes-agenda").hidden=!linked;
+        $("minha-agenda").setAttribute("aria-pressed",String(minha));
+        $("gestao-geral").setAttribute("aria-pressed",String(!minha));
+        $("agenda-pessoal").hidden=!minha;
+        $("agenda-pessoal").textContent=minha?access.profissional:"";
+        const campo=$("barbeiro-manual");
+        campo.closest("label").hidden=minha;
+        if(minha)campo.value=access.barbeiro_id;
+    }
+    function useBarbers(rows){
+        barbers=rows.filter(b=>b.ativo);
+        select("barbeiro-manual",barbers,"Selecione");
+        select("barbeiro-bloqueio",barbers,"Todos");
+        select("barbeiro-acesso",barbers.filter(b=>!b.meu_perfil),"Selecione");
+        renderScope();
+    }
+    async function switchScope(personal){
+        if(minha===personal)return;
+        minha=personal;
+        renderScope();
+        await Promise.all([loadAgenda(),available()]);
+    }
+    // ----- FIM - MINHA AGENDA DO PROPRIETARIO -----
     async function base(){
         if(!integrado){
             $("nome-profissional").textContent=access.profissional;
@@ -81,12 +110,10 @@ document.addEventListener("DOMContentLoaded",async()=>{
             }
             return;
         }
-        const [b,s]=await Promise.all([api("/api/barbeiros"),api("/api/servicos")]);
-        barbers=b.barbeiros;services=s.servicos;
-        select("barbeiro-manual",barbers,"Selecione");
+        const [b,s]=await Promise.all([api("/api/admin/barbeiros"),api("/api/servicos")]);
+        services=s.servicos;
+        useBarbers(b.barbeiros);
         select("servico-manual",services,"Selecione");
-        select("barbeiro-bloqueio",barbers,"Todos");
-        select("barbeiro-acesso",barbers,"Selecione");
         select("pacote-servico",services,"Qualquer serviço");
     }
     async function available(){
@@ -159,7 +186,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
         if(!date){loading=false;return;}
         loading=true;
         try{
-            const d=await api(prefix+"/gestao/agendamentos?"+new URLSearchParams({data:date}));
+            const params=new URLSearchParams({data:date});
+            if(minha)params.set("escopo","minha");
+            const d=await api(prefix+"/gestao/agendamentos?"+params);
             if(current!==agendaVersion||date!==v("data-agenda"))return;
             if(d.acesso&&["usuario_id","admin","barbeiro_id","profissional","pode_agendar","pode_concluir"].some(k=>d.acesso[k]!==access[k])){
                 $("app").hidden=true;
@@ -177,6 +206,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
             if(!rows.length)item("lista-agenda","Dia livre","Nenhum agendamento para esta data.");
             previous=key;
         }catch(e){
+            if(current===agendaVersion&&minha&&e.status===409){
+                location.reload();return;
+            }
             if(current===agendaVersion){alert.hidden=false;alert.textContent=e.message+" Tentaremos atualizar novamente.";}
         }finally{if(current===agendaVersion)loading=false;}
     }
@@ -223,6 +255,10 @@ document.addEventListener("DOMContentLoaded",async()=>{
         const d=await api(prefix+"/admin/acessos");clear("lista-acessos");
         if(!d.acessos.length)item("lista-acessos","Nenhuma conta vinculada","Busque uma conta e escolha a agenda para liberar o acesso.");
         for(const p of d.acessos){
+            if(p.perfil==="admin"){
+                item("lista-acessos",p.nome,"Proprietário · Agenda de "+p.profissional+(p.profissional_ativo?"":" (inativa)")+"\nGerencie este vínculo em Barbeiros → Editar.");
+                continue;
+            }
             const permissions=[];
             if(p.pode_agendar)permissions.push("Criar e cancelar");
             if(p.pode_concluir)permissions.push("Corrigir presença e faltas");
@@ -266,6 +302,19 @@ document.addEventListener("DOMContentLoaded",async()=>{
         await base();
         $("app").hidden=false;
         if(integrado){
+            click("minha-agenda",()=>switchScope(true));
+            click("gestao-geral",()=>switchScope(false));
+            document.addEventListener("equipe-atualizada",async e=>{
+                try{
+                    const rows=e.detail;
+                    const owner=rows.find(b=>b.meu_perfil&&b.ativo);
+                    if(String(owner?.id||"")!==String(access.barbeiro_id||"")||owner?.nome!==(access.profissional||undefined)){
+                        access=(await api(prefix+"/gestao/me")).acesso;
+                    }
+                    useBarbers(rows);
+                    if($("agenda").getClientRects().length)await loadAgenda();
+                }catch(e){say(e.message,true);}
+            });
             document.querySelectorAll("#menu-admin [data-secao]").forEach(link=>{
                 if(modulos.has(link.dataset.secao)){
                     link.addEventListener("click",()=>showTab(link.dataset.secao));
@@ -294,7 +343,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     $("manual").addEventListener("toggle",()=>{if($("manual").open)available().catch(e=>say(e.message,true));});
     for(const id of ["barbeiro-manual","servico-manual","data-agenda"])$(id).addEventListener("change",async()=>{try{if(id==="data-agenda")await loadAgenda();await available();}catch(e){say(e.message,true);}});
     for(const k of (integrado?["manual","compra","acesso"]:["manual"]))click("buscar-"+k,()=>search(k));
-    bind("form-manual",async()=>{await api(prefix+"/gestao/agendamentos","POST",{usuario_id:v("cliente-manual"),barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data_hora:v("horario-manual")});$("manual").open=false;$("form-manual").reset();clear("cliente-manual");await loadAgenda();await available();say("Agendamento criado.");});
+    bind("form-manual",async()=>{await api(prefix+"/gestao/agendamentos","POST",{usuario_id:v("cliente-manual"),barbeiro_id:v("barbeiro-manual"),servico_id:v("servico-manual"),data_hora:v("horario-manual")});$("manual").open=false;$("form-manual").reset();renderScope();clear("cliente-manual");await loadAgenda();await available();say("Agendamento criado.");});
     if(!integrado)return;
     bind("form-config",async()=>{
         const dias=[...$("dias").children].map(row=>{

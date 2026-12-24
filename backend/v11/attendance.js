@@ -21,6 +21,8 @@ function mountAttendance(app,{pool,autenticar,verificarAdmin,route,tx,actor,scop
 
     app.get("/api/v11/gestao/agendamentos",autenticar,route(async(req,res)=>{
         const a=await actor(pool,req.usuario.id),date=validDate(req.query.data);
+        const mine=req.query.escopo==="minha";
+        if(mine&&!a.barbeiro_id)fail(409,"Sua agenda está indisponível. Atualize o painel.");
         const {rows}=await pool.query(`SELECT a.id,a.data_hora,a.status,u.nome AS cliente,b.nome AS barbeiro,
             s.nome AS servico,a.duracao_minutos,now()>=a.data_hora AS iniciou,
             now()>=a.data_hora+a.duracao_minutos*interval '1 minute' AS terminou,
@@ -31,7 +33,7 @@ function mountAttendance(app,{pool,autenticar,verificarAdmin,route,tx,actor,scop
             LEFT JOIN public.pacotes_clientes p ON p.id=m.pacote_cliente_id
             LEFT JOIN bilhalva.recebimentos r ON r.agendamento_id=a.id AND r.anulado_em IS NULL
             WHERE a.data_hora >= $1 AND a.data_hora < $2 AND ($3::bigint IS NULL OR a.barbeiro_id=$3)
-            ORDER BY a.data_hora,b.nome,a.id`,[localInstant(date,0),localInstant(date,1440),a.admin?null:a.barbeiro_id]);
+            ORDER BY a.data_hora,b.nome,a.id`,[localInstant(date,0),localInstant(date,1440),a.admin&&!mine?null:a.barbeiro_id]);
         if(!a.admin)for(const row of rows){delete row.recebimento;delete row.valor;delete row.consumo;}
         res.set("Cache-Control","private, no-store").json({agendamentos:rows,acesso:a});
     }));

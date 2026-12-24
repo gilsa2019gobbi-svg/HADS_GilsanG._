@@ -1109,16 +1109,14 @@ app.get(
             // ----- INICIO - LISTAR BARBEIROS COM FOTO -----
 
             const resultado = await pool.query(
-                `SELECT
-                    id,
-                    nome,
-                    whatsapp,
-                    especialidade,
-                    foto_url,
-                    ativo
-                 FROM public.barbeiros
-                 ORDER BY nome ASC`
+                `SELECT b.id,b.nome,b.whatsapp,b.especialidade,b.foto_url,b.ativo,
+                        coalesce(p.usuario_id=$1,false) AS meu_perfil,
+                        coalesce(p.usuario_id<>$1,false) AS outra_conta
+                 FROM public.barbeiros b
+                 LEFT JOIN public.permissoes_usuarios p ON p.barbeiro_id=b.id
+                 ORDER BY b.nome ASC`, [req.usuario.id]
             );
+            res.set("Cache-Control", "private, no-store");
 
             // ----- FIM - LISTAR BARBEIROS COM FOTO -----
 
@@ -1909,6 +1907,8 @@ app.post(
 
 // ----- INICIO - VALIDAR DADOS DOS BARBEIROS -----
 
+const { saveBarber } = require("./v11/owner");
+
 function validarBarbeiro(dados) {
     const {
         nome,
@@ -1919,7 +1919,7 @@ function validarBarbeiro(dados) {
     if (
         typeof nome !== "string" ||
         !nome.trim() ||
-        nome.trim().length > 150 ||
+        nome.trim().length > 100 ||
         (
             whatsapp != null &&
             typeof whatsapp !== "string"
@@ -1944,7 +1944,7 @@ function validarBarbeiro(dados) {
         ) ||
         (
             especialidadeLimpa &&
-            especialidadeLimpa.length > 150
+            especialidadeLimpa.length > 100
         )
     ) {
         return null;
@@ -2039,7 +2039,9 @@ app.post(
 
             // ----- INICIO - CADASTRAR BARBEIRO NO BANCO -----
 
-            const resultado = await pool.query(
+            const resultado = await saveBarber(
+                pool, req.usuario.id, req.body.vinculo_proprietario, null,
+                db => db.query(
                 `INSERT INTO public.barbeiros
                     (
                         nome,
@@ -2060,7 +2062,7 @@ app.post(
                     dados.whatsapp,
                     dados.especialidade,
                     fotoUrl
-                ]
+                ])
             );
 
             // ----- FIM - CADASTRAR BARBEIRO NO BANCO -----
@@ -2104,6 +2106,9 @@ app.post(
             // ----- FIM - LIMPAR FOTO SE O CADASTRO FALHAR -----
 
 
+            if (erro.ownerStatus) {
+                return res.status(erro.ownerStatus).json({ mensagem: erro.message });
+            }
             console.error(
                 "Erro ao cadastrar barbeiro:",
                 erro.message
@@ -2228,7 +2233,9 @@ app.put(
 
             // ----- INICIO - ATUALIZAR BARBEIRO -----
 
-            const resultado = await pool.query(
+            const resultado = await saveBarber(
+                pool, req.usuario.id, req.body.vinculo_proprietario, id,
+                db => db.query(
                 `UPDATE public.barbeiros
                  SET nome = $1,
                      whatsapp = $2,
@@ -2248,7 +2255,7 @@ app.put(
                     dados.especialidade,
                     fotoUrl,
                     id
-                ]
+                ])
             );
 
             if (resultado.rowCount === 0) {
@@ -2307,6 +2314,9 @@ app.put(
             // ----- FIM - LIMPAR FOTO SE FALHAR -----
 
 
+            if (erro.ownerStatus) {
+                return res.status(erro.ownerStatus).json({ mensagem: erro.message });
+            }
             console.error(
                 "Erro ao editar barbeiro:",
                 erro.message

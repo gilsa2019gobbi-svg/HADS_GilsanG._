@@ -25,7 +25,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         return {...c,dias};
     };
     const actor=async(db,user,optional=false)=>{
-        const {rows:[a]}=await db.query("SELECT u.id AS usuario_id,u.perfil,b.nome AS profissional,p.barbeiro_id,p.pode_agendar,p.pode_concluir FROM public.usuarios u LEFT JOIN public.permissoes_usuarios p ON p.usuario_id=u.id AND p.ativo LEFT JOIN public.barbeiros b ON b.id=p.barbeiro_id AND b.ativo WHERE u.id=$1 AND (u.perfil='admin' OR b.id IS NOT NULL)",[user]);
+        const {rows:[a]}=await db.query("SELECT u.id AS usuario_id,u.perfil,b.nome AS profissional,b.id AS barbeiro_id,p.pode_agendar,p.pode_concluir FROM public.usuarios u LEFT JOIN public.permissoes_usuarios p ON p.usuario_id=u.id AND p.ativo LEFT JOIN public.barbeiros b ON b.id=p.barbeiro_id AND b.ativo WHERE u.id=$1 AND (u.perfil='admin' OR b.id IS NOT NULL)",[user]);
         if(!a&&optional)return null;
         if(!a)fail(403,"Acesso não autorizado.");
         return {...a,admin:a.perfil==="admin"};
@@ -210,7 +210,7 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
         res.json({mensagem:"Bloqueio removido."});
     }));
     app.get("/api/v11/admin/acessos",autenticar,verificarAdmin,route(async(req,res)=>{
-        const {rows}=await pool.query("SELECT p.*,u.nome,u.email,b.nome AS profissional,b.ativo AS profissional_ativo FROM public.permissoes_usuarios p JOIN public.usuarios u ON u.id=p.usuario_id JOIN public.barbeiros b ON b.id=p.barbeiro_id ORDER BY u.nome");
+        const {rows}=await pool.query("SELECT p.*,u.nome,u.email,u.perfil,b.nome AS profissional,b.ativo AS profissional_ativo FROM public.permissoes_usuarios p JOIN public.usuarios u ON u.id=p.usuario_id JOIN public.barbeiros b ON b.id=p.barbeiro_id ORDER BY u.nome");
         res.json({acessos:rows});
     }));
     app.put("/api/v11/admin/acessos/:id",autenticar,verificarAdmin,route(async(req,res)=>{
@@ -221,14 +221,19 @@ function mountV11(app,{pool,autenticar,verificarAdmin,push,communication}){
             if(!(await db.query("SELECT id FROM public.barbeiros WHERE id=$1 AND ativo FOR SHARE",[barber])).rowCount)
                 fail(400,"Escolha um profissional ativo.");
             if((await db.query("SELECT 1 FROM public.permissoes_usuarios WHERE barbeiro_id=$1 AND usuario_id<>$2",[barber,user])).rowCount)
-                fail(409,"Esta agenda já tem uma conta vinculada. Revogue o acesso anterior antes de trocar de conta.");
+                fail(409,"Esta agenda já está vinculada. Confira a conta em Barbeiros antes de trocar.");
             await db.query(`INSERT INTO public.permissoes_usuarios(usuario_id,barbeiro_id,ativo,pode_agendar,pode_concluir) VALUES($1,$2,$3,$4,$5)
             ON CONFLICT(usuario_id) DO UPDATE SET barbeiro_id=excluded.barbeiro_id,ativo=excluded.ativo,pode_agendar=excluded.pode_agendar,pode_concluir=excluded.pode_concluir`,[user,barber,active,book,finish]);
         });
         res.json({mensagem:"Permissões atualizadas."});
     }));
     app.delete("/api/v11/admin/acessos/:id",autenticar,verificarAdmin,route(async(req,res)=>{
-        await tx(db=>db.query("DELETE FROM public.permissoes_usuarios WHERE usuario_id=$1",[id(req.params.id)]));
+        await tx(async db=>{
+            const user=id(req.params.id);
+            if(!(await db.query("SELECT id FROM public.usuarios WHERE id=$1 AND perfil='cliente' FOR SHARE",[user])).rowCount)
+                fail(403,"A agenda do proprietário só pode ser desvinculada no seu próprio cadastro de barbeiro.");
+            await db.query("DELETE FROM public.permissoes_usuarios WHERE usuario_id=$1",[user]);
+        });
         res.json({mensagem:"Acesso revogado."});
     }));
     app.get("/api/v11/gestao/clientes",autenticar,route(async(req,res)=>{

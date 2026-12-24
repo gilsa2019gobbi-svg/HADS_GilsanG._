@@ -845,6 +845,63 @@ function atualizarDashboardAgendamentos(registros) {
 
     // ----- INICIO - LIMPAR FORMULARIO BARBEIRO -----
 
+    // ----- INICIO - IDENTIDADE DO PROFISSIONAL -----
+    const proprietario = document.getElementById("sou-proprietario");
+    const outro = document.getElementById("outro-profissional");
+    const dica = document.getElementById("dica-proprietario");
+    const existentes = document.getElementById("perfil-existente");
+    let contaAdmin, equipe = [], emEdicao = null, rascunho;
+
+    function apresentarVinculo() {
+        const meu = equipe.find(b => b.meu_perfil);
+        const atual = emEdicao?.meu_perfil;
+        const indisponivel = !atual && (meu || emEdicao?.outra_conta || emEdicao?.ativo === false);
+        proprietario.disabled = !!indisponivel;
+        document.getElementById("escolha-existente").hidden =
+            !!emEdicao || !proprietario.checked || existentes.options.length < 2;
+        if (!atual && meu) dica.textContent = "Sua agenda já está vinculada a " + meu.nome + ".";
+        else if (emEdicao?.outra_conta) dica.textContent = "Este profissional já tem outra conta vinculada.";
+        else if (!atual && emEdicao?.ativo === false) dica.textContent = "Ative o profissional para vincular sua conta.";
+        else if (proprietario.checked) dica.textContent = "Você usará seu login de administrador para acessar a própria agenda.";
+        else if (atual) dica.textContent = "Ao salvar, você desvincula a agenda e mantém o histórico e a administração.";
+        else dica.textContent = "";
+    }
+
+    function prepararVinculo(barbeiro = null) {
+        emEdicao = barbeiro;
+        rascunho = null;
+        outro.checked = !barbeiro?.meu_perfil;
+        proprietario.checked = !!barbeiro?.meu_perfil;
+        existentes.replaceChildren(new Option("Criar novo perfil", ""));
+        for (const b of equipe) {
+            if (b.ativo && !b.outra_conta && !b.meu_perfil) existentes.add(new Option(b.nome, b.id));
+        }
+        apresentarVinculo();
+        formularioBarbeiro.querySelector(".modal-body").scrollTop = 0;
+    }
+
+    proprietario.addEventListener("change", () => {
+        if (!emEdicao) {
+            rascunho = [campoBarbeiroNome.value, campoBarbeiroWhatsapp.value];
+            campoBarbeiroNome.value = (contaAdmin?.nome || "").slice(0,100);
+            campoBarbeiroWhatsapp.value = contaAdmin?.whatsapp || "";
+        }
+        apresentarVinculo();
+        formularioBarbeiro.querySelector(".modal-body").scrollTop = 0;
+    });
+    outro.addEventListener("change", () => {
+        if (!emEdicao && rascunho) [campoBarbeiroNome.value,campoBarbeiroWhatsapp.value] = rascunho;
+        apresentarVinculo();
+    });
+    existentes.addEventListener("change", () => {
+        const pessoa = equipe.find(b => String(b.id) === existentes.value);
+        if (!pessoa) return;
+        editarBarbeiro(pessoa);
+        proprietario.checked = true;
+        apresentarVinculo();
+    });
+    // ----- FIM - IDENTIDADE DO PROFISSIONAL -----
+
     function limparFormularioBarbeiro() {
 
         if (!formularioBarbeiro) return;
@@ -882,6 +939,7 @@ function atualizarDashboardAgendamentos(registros) {
     botaoNovoBarbeiro?.addEventListener("click", () => {
 
         limparFormularioBarbeiro();
+        prepararVinculo();
         limparAviso(avisoBarbeiros);
     });
 
@@ -889,6 +947,7 @@ function atualizarDashboardAgendamentos(registros) {
     // ----- INICIO - EDITAR BARBEIRO -----
 
     function editarBarbeiro(barbeiro) {
+        prepararVinculo(barbeiro);
 
         limparErroFormulario(erroFormularioBarbeiro);
 
@@ -1013,7 +1072,7 @@ function atualizarDashboardAgendamentos(registros) {
             const linha = document.createElement("tr");
 
             linha.appendChild(criarCelula(barbeiro.id));
-            linha.appendChild(criarCelula(barbeiro.nome));
+            linha.appendChild(criarCelula(barbeiro.nome + (barbeiro.meu_perfil ? " · Minha agenda" : "")));
             linha.appendChild(criarCelula(barbeiro.whatsapp || "-"));
             linha.appendChild(criarCelula(barbeiro.especialidade || "-"));
             linha.appendChild(criarStatusAtivo(barbeiro.ativo));
@@ -1060,7 +1119,9 @@ function atualizarDashboardAgendamentos(registros) {
         const dados = await requisitar("/api/admin/barbeiros");
         const registros = dados.barbeiros || [];
 
+        equipe = registros;
         preencherBarbeiros(registros);
+        document.dispatchEvent(new CustomEvent("equipe-atualizada", {detail: registros}));
 
 // INICIO - CONTAR BARBEIROS ATIVOS
 
@@ -1098,6 +1159,13 @@ if (contadorAtivos) {
             especialidade: campoBarbeiroEspecialidade.value.trim()
         };
 
+        if (proprietario.checked && !emEdicao?.meu_perfil) {
+            dados.vinculo_proprietario = "vincular";
+        } else if (!proprietario.checked && emEdicao?.meu_perfil) {
+            if (!confirm("Desvincular sua agenda? O perfil e os agendamentos serão mantidos.")) return;
+            dados.vinculo_proprietario = "desvincular";
+        }
+
         if (!dados.nome) {
 
             mostrarErroFormulario(
@@ -1109,9 +1177,9 @@ if (contadorAtivos) {
         }
 
         if (
-            dados.nome.length > 150 ||
+            dados.nome.length > 100 ||
             dados.whatsapp.length > 20 ||
-            dados.especialidade.length > 150
+            dados.especialidade.length > 100
         ) {
 
             mostrarErroFormulario(
@@ -1147,6 +1215,7 @@ if (contadorAtivos) {
                 corpoEnvio.append("nome", dados.nome);
                 corpoEnvio.append("whatsapp", dados.whatsapp);
                 corpoEnvio.append("especialidade", dados.especialidade);
+                if (dados.vinculo_proprietario) corpoEnvio.append("vinculo_proprietario", dados.vinculo_proprietario);
                 corpoEnvio.append("foto", arquivoFoto);
 
                 // ----- FIM - ENVIAR DADOS COM FOTO -----
@@ -1181,6 +1250,8 @@ if (contadorAtivos) {
 
             salvou = true;
 
+            if (dados.vinculo_proprietario === "vincular") resultado.mensagem = "Perfil vinculado. Abra Agenda → Minha agenda para ver seus horários.";
+            if (dados.vinculo_proprietario === "desvincular") resultado.mensagem = "Agenda desvinculada. Seu acesso administrativo foi mantido.";
             modalBarbeiro?.hide();
             limparFormularioBarbeiro();
 
@@ -1207,6 +1278,7 @@ if (contadorAtivos) {
                     erroFormularioBarbeiro,
                     erro.message
                 );
+                erroFormularioBarbeiro.scrollIntoView({block:"nearest"});
             }
 
         } finally {
@@ -2680,6 +2752,7 @@ if (contadorAtivos) {
 
         const dadosUsuario = await requisitar("/api/me");
 
+        contaAdmin = dadosUsuario.usuario;
         if (nomeAdmin) {
             nomeAdmin.textContent =
                 dadosUsuario.usuario?.nome || "Administrador";

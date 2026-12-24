@@ -176,7 +176,7 @@
     </style>
     <!-- FIM - ESTILO DO PAINEL -->
 
-    <link rel="stylesheet" href="./assets/css/gestao-v11.css?v=equipe-14">
+    <link rel="stylesheet" href="./assets/css/gestao-v11.css?v=dono-15">
     <link rel="stylesheet" href="./assets/css/relatorios.css?v=agenda-13">
     <link rel="stylesheet" href="./assets/css/comunicacao.css?v=espera-1">
     <link rel="stylesheet" href="./assets/css/admin-mobile.css?v=1">
@@ -642,6 +642,22 @@
                     <input type="hidden" id="barbeiro-id">
 
 
+                    <fieldset class="escolha-dono mb-3">
+                        <legend>Quem é este profissional?</legend>
+                        <label>
+                            <input type="radio" name="tipo-barbeiro" id="sou-proprietario" value="eu">
+                            <span><i class="bi bi-person-check" aria-hidden="true"></i> Sou eu, o proprietário</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="tipo-barbeiro" id="outro-profissional" value="outro" checked>
+                            <span><i class="bi bi-scissors" aria-hidden="true"></i> Outro profissional</span>
+                        </label>
+                        <p id="dica-proprietario" class="form-text mb-0" role="status"></p>
+                        <label id="escolha-existente" hidden>Já tem cadastro?
+                            <select id="perfil-existente" class="form-select"></select>
+                        </label>
+                    </fieldset>
+
                     <!-- ----- INICIO - NOME ----- -->
 
                     <div class="mb-3">
@@ -654,7 +670,7 @@
                             type="text"
                             class="form-control"
                             id="barbeiro-nome"
-                            maxlength="150"
+                            maxlength="100"
                             placeholder="Nome do barbeiro"
                             required
                         >
@@ -697,7 +713,7 @@
                             type="text"
                             class="form-control"
                             id="barbeiro-especialidade"
-                            maxlength="150"
+                            maxlength="100"
                             placeholder="Ex.: Corte masculino e barba"
                         >
 
@@ -1445,6 +1461,11 @@
   <div id="app" hidden>
 <section id="agenda" class="painel-secao v11-section">
 <h1>Agenda do dia</h1>
+<div id="visoes-agenda" role="group" aria-label="Visualização da agenda" hidden>
+    <button type="button" id="gestao-geral" aria-pressed="true">Gestão geral</button>
+    <button type="button" id="minha-agenda" aria-pressed="false">Minha agenda</button>
+</div>
+<p id="agenda-pessoal" hidden></p>
 <div class="ag-tools"><label>Data da agenda<input id="data-agenda" type="date" class="form-control" required></label>
 <details id="manual"><summary>＋ Novo agendamento</summary>
 <form id="form-manual" class="form-grid">
@@ -1547,8 +1568,8 @@
 
     <!-- INICIO - JAVASCRIPT -->
     <script src="./assets/js/bootstrap.bundle.min.js"></script>
-    <script src="./assets/js/admin.js?v=agenda-13"></script>
-    <script src="./assets/js/gestao-v11.js?v=equipe-14"></script>
+    <script src="./assets/js/admin.js?v=dono-15"></script>
+    <script src="./assets/js/gestao-v11.js?v=dono-15"></script>
     <script src="./assets/js/relatorios.js?v=agenda-13"></script>
     <script src="./assets/js/comunicacao-admin.js?v=agenda-13"></script>
     <script src="./assets/js/admin-mobile.js?v=1"></script>
